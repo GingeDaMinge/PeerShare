@@ -1,0 +1,107 @@
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
+
+record Entry(string Path,string Name);
+record Listing(string Path,List<Entry> Items,string? Token);
+
+sealed class Connection : IDisposable {
+    readonly HttpClient http;
+    public Connection(string address,string username,string password){
+        if(!Uri.TryCreate(address.Trim(),UriKind.Absolute,out var uri) ||
+            !(uri.Scheme=="https" || uri.Scheme=="http" && uri.Host=="127.0.0.1") ||
+            uri.UserInfo.Length!=0 || uri.PathAndQuery!="/" || uri.Fragment!="")
+            throw new ArgumentException("Paste the host’s full HTTPS home link. Local testing uses http://127.0.0.1:8787/.");
+        if(string.IsNullOrWhiteSpace(username)||username.Contains(':')||password.Length==0)
+            throw new ArgumentException("Enter the username and password supplied by the host.");
+        http=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){
+            BaseAddress=uri,Timeout=Timeout.InfiniteTimeSpan};
+        http.DefaultRequestHeaders.Authorization=new("Basic",Convert.ToBase64String(
+            Encoding.UTF8.GetBytes(username.Trim()+":"+password)));
+    }
+    public void Dispose()=>http.Dispose();
+    Uri Target(string path){
+        if(path!="/" && !path.StartsWith("/s/",StringComparison.Ordinal))
+            throw new InvalidDataException("Unexpected host link.");
+        var u=new Uri(http.BaseAddress!,path);
+        if(u.GetLeftPart(UriPartial.Authority)!=http.BaseAddress!.GetLeftPart(UriPartial.Authority))
+            throw new InvalidDataException("External link refused.");
+        return u;
+    }
+    static void Check(HttpResponseMessage reply){
+        if(reply.StatusCode==HttpStatusCode.OK)return;
+        throw new IOException((int)reply.StatusCode switch {
+            401=>"Check your username and password.",
+            403=>"Permission denied. Refresh the folder and try again.",
+            404=>"The item is no longer shared.",
+            409=>"That name already exists or the account is busy.",
+            413=>"This upload exceeds the connection’s size limit.",
+            429=>"Too many requests. Wait a minute and retry.",
+            _=>$"Host returned HTTP {(int)reply.StatusCode}. Check the current link with the host."
+        });
+    }
+    public async Task<Listing?> Open(string path,Func<string?> save,Action<long,long?> progress,CancellationToken ct){
+        using var reply=await http.GetAsync(Target(path),HttpCompletionOption.ResponseHeadersRead,ct);
+        Check(reply);
+        var type=reply.Content.Headers.ContentType?.MediaType;
+        if(type=="text/html"){
+            using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(45));
+            using var buffer=new MemoryStream();
+            var stream=await reply.Content.ReadAsStreamAsync(limit.Token);
+            var block=new byte[32768];
+            int n;
+            while((n=await stream.ReadAsync(block,limit.Token))>0){
+                if(buffer.Length+n>16*1024*1024)throw new IOException("Folder listing too large.");
+                buffer.Write(block,0,n);
+            }
+            // Match only the directory markup emitted by HostSide and legacy PeerShare 0.3.
+            var html=Encoding.UTF8.GetString(buffer.ToArray());
+            if(!html.Contains("<title>HostSide</title>")&&!html.Contains("<title>PeerShare</title>"))
+                throw new InvalidDataException("This link did not return a HostSide directory.");
+            var items=new List<Entry>();
+            foreach(Match m in Regex.Matches(html,@"<li><a href='([^']+)'>([^<]*)</a></li>")){
+                var p=WebUtility.HtmlDecode(m.Groups[1].Value);
+                Target(p);
+                items.Add(new(p,WebUtility.HtmlDecode(m.Groups[2].Value)));
+            }
+            var token=Regex.Match(html,@"name=token value='([^']+)'");
+            return new(path,items,token.Success?WebUtility.HtmlDecode(token.Groups[1].Value):null);
+        }
+        if(path=="/" || type!="application/octet-stream")throw new IOException("Unexpected response from host.");
+        var dest=save();
+        if(dest==null)throw new OperationCanceledException();
+        var temp=Path.Combine(Path.GetDirectoryName(dest)!,Guid.NewGuid()+".part");
+        try {
+            var expected=reply.Content.Headers.ContentLength;
+            long total=0;
+            await using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true)){
+                var source=await reply.Content.ReadAsStreamAsync(ct);
+                var bytes=new byte[131072];
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                while(true){
+                    int count=await source.ReadAsync(bytes,ct).ConfigureAwait(false);
+                    if(count==0)break;
+                    await output.WriteAsync(bytes.AsMemory(0,count),ct).ConfigureAwait(false);
+                    total+=count;
+                    if(watch.ElapsedMilliseconds>=150){progress(total,expected);watch.Restart();}
+                }
+            }
+            ct.ThrowIfCancellationRequested();
+            if(expected.HasValue && expected!=total)throw new IOException("Incomplete transfer.");
+            File.Move(temp,dest,false);
+        } finally {if(File.Exists(temp)) File.Delete(temp);}
+        return null;
+    }
+    public async Task Upload(Listing folder,string file,CancellationToken ct){
+        if(folder.Token==null)throw new IOException("Read-only folder.");
+        using var body=new MultipartFormDataContent();
+        body.Add(new StringContent(folder.Token),"token");
+        body.Add(new StreamContent(File.OpenRead(file)),"file",Path.GetFileName(file));
+        using var req=new HttpRequestMessage(HttpMethod.Post,Target(folder.Path)){Content=body};
+        using var reply=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
+        if(reply.StatusCode!=HttpStatusCode.Found)Check(reply);
+    }
+}
+

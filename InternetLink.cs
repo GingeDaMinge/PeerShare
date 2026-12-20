@@ -3,6 +3,36 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 partial class Dashboard {
+    readonly Button direct=new(){Text="Copy download link",AutoSize=true,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(43,65,100),Enabled=false};
+
+    static string DownloadLink(string home,Share share,string selected){
+        var root=Path.GetFullPath(share.Path);
+        var file=Path.GetFullPath(selected);
+        var relative=Path.GetRelativePath(root,file);
+        if(relative=="." && File.Exists(root))relative="";
+        else if(!Directory.Exists(root)||Path.IsPathRooted(relative)||relative==".."||
+                relative.StartsWith("..\\",StringComparison.Ordinal)||relative.Contains(':'))
+            throw new IOException("Choose a file inside the selected shared folder.");
+        if(!File.Exists(file)||!Safe(file)||Path.GetFileName(file).StartsWith(".peershare-",StringComparison.OrdinalIgnoreCase))
+            throw new IOException("This file is unavailable for sharing.");
+        return new Uri(new Uri(home),Link(share.Id,relative)).AbsoluteUri;
+    }
+
+    void CopyDownload(){
+        try {
+            if(shares.SelectedIndex<0){MessageBox.Show("Select a file or folder in the shared items list first.");return;}
+            var share=data.Shares[shares.SelectedIndex];
+            var file=share.Path;
+            if(Directory.Exists(file)){
+                using var picker=new OpenFileDialog{InitialDirectory=file,Title="Choose one file inside the shared folder",RestoreDirectory=true};
+                if(picker.ShowDialog(this)!=DialogResult.OK)return;
+                file=picker.FileName;
+            }
+            if(!copyLink.Enabled || tunnel is not {HasExited:false})throw new IOException("Start Internet sharing first.");
+            Clipboard.SetText(DownloadLink(address.Text,share,file));
+            MessageBox.Show(this,$"Browser download link copied for {Path.GetFileName(file)}. The recipient must sign in as {share.User}. Send the password separately.","HostSide");
+        }catch(Exception ex){MessageBox.Show(ex.Message,"Download link");}
+    }
     readonly TextBox address=new(){Width=410,ReadOnly=true,Text="Start the server to enable Internet sharing."};
     readonly Button internet=new(){Text="Share online",AutoSize=true,Enabled=false};
     readonly Button copyLink=new(){Text="Copy public link",AutoSize=true,Enabled=false};
@@ -13,6 +43,8 @@ partial class Dashboard {
     void AddSharing(FlowLayoutPanel root){
         var row=new FlowLayoutPanel{Width=910,Height=52};
         row.Controls.AddRange(new Control[]{internet,address,copyLink});
+        direct.Click+=(_,_)=>CopyDownload();
+        copyLink.EnabledChanged+=(_,_)=>direct.Enabled=copyLink.Enabled;
         root.Controls.Add(row);
         internet.Click+=async (_,_)=>await ShareOnline();
         copyLink.Click+=(_,_)=>{
@@ -86,7 +118,7 @@ partial class Dashboard {
             for(int i=0;i<20 && !exit.IsCompleted;i++){
                 try {
                     using var reply=await http.GetAsync(url,token);
-                    if((int)reply.StatusCode==401 && reply.Headers.WwwAuthenticate.Any(h=>h.Scheme=="Basic" && h.Parameter=="realm=\"PeerShare\", charset=\"UTF-8\"")){
+                    if((int)reply.StatusCode==401 && reply.Headers.WwwAuthenticate.Any(h=>h.Scheme=="Basic" && h.Parameter=="realm=\"HostSide\", charset=\"UTF-8\"")){
                         token.ThrowIfCancellationRequested();
                         address.Text=url;
                         copyLink.Enabled=true;
@@ -103,4 +135,6 @@ partial class Dashboard {
         }
     }
 }
+
+
 

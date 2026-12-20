@@ -1,1 +1,2 @@
-<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>PeerShare</AssemblyName></PropertyGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>HostSide</AssemblyName></PropertyGroup><ItemGroup><Compile Remove="ClientSide/**"/><Content Remove="ClientSide/**"/><None Remove="ClientSide/**"/></ItemGroup></Project>
+

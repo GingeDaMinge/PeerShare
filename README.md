@@ -1,49 +1,81 @@
-# PeerShare
+# PeerShare for Windows
 
-Native Windows Forms file-sharing prototype using ASP.NET Core. Share files and folders from your Windows PC using per-account permissions, password authentication, optional uploads, resumable downloads, bandwidth controls and a live transfer dashboard.
+Share selected files from one PC with another person. **HostSide** runs on the PC that holds the files. The recipient can use **ClientSide** or just a browser. Both computers need to be online at the same time.
 
-## Windows downloads
+## Which option do I need?
 
-[PeerShare 0.3.0](https://github.com/GingeDaMinge/PeerShare/releases/tag/v0.3.0) is an unsigned prototype. Windows may show an unknown publisher warning. Check downloads against SHA256SUMS.txt on the release page.
-
-| Windows | Install for the current user | Portable (no installation) |
+| What you want to do | What to use | Link to send or request |
 | --- | --- | --- |
-| 64-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Setup-x64.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Portable-x64.zip) |
-| 32-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Setup-x86.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Portable-x86.zip) |
+| Share files and decide who gets access | **HostSide** | Generate either link below |
+| Browse folders and transfer files in a Windows app | **ClientSide** | **Copy public link** from the host |
+| Browse in a web browser without installing anything | **Any browser** | **Copy public link** from the host |
+| Download one file in a browser | **Any browser** | **Copy download link** from the host |
 
-Choose x64 for most PCs. Run the installer or extract the ZIP and open PeerShare.exe. Both include .NET and use %LOCALAPPDATA%\PeerShare\settings.json on this PC. Portable copies leave settings and runtime cache files on the host. The server starts only when you click **Start server**.
+> **Testing release.** Use non-sensitive files and a unique password. Cloudflare handles HTTPS for the temporary public link and can see credentials and contents. These builds are unsigned and have not been security audited.
 
-### Prerequisites
+## Windows downloads · 0.4.0
 
-Setup requires Windows 10 build 14393 or newer and checks architecture and installation space. Before copying files, it runs an offline test of the included .NET 8 Windows Forms and ASP.NET Core components without starting the server. The app carries its own runtime even when system .NET is missing. No separate SDK, runtime installer or administrator access is needed. Unsupported Windows versions require an OS upgrade.
+Choose **64-bit** for most PCs. Check **Settings → System → About → System type** if unsure. Choose just one package for your role.
 
-## Large files
+| App | Windows | Installer EXE | No installation ZIP |
+| --- | --- | --- | --- |
+| **HostSide** | 64-bit (x64) | [Install HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Setup-x64.exe) | [Portable HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Portable-x64.zip) |
+| **HostSide** | 32-bit (x86) | [Install HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Setup-x86.exe) | [Portable HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Portable-x86.zip) |
+| **ClientSide** | 64-bit (x64) | [Install ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Setup-x64.exe) | [Portable ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Portable-x64.zip) |
+| **ClientSide** | 32-bit (x86) | [Install ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Setup-x86.exe) | [Portable ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Portable-x86.zip) |
 
-PeerShare imposes no configured file-size limit on downloads or uploads. Both transfer directions use bounded streaming buffers and 64-bit byte counts. Uploads stream directly into a temporary file on the destination volume, rather than buffering the complete request in memory or a system temporary directory. Completed uploads are renamed without overwriting existing files. Interrupted uploads are cleaned up when possible; uploads themselves are not resumable. A compatible download client can resume a download using a single HTTP byte range.
+[All release files](https://github.com/GingeDaMinge/PeerShare/releases/tag/v0.4.0) · [SHA-256 checksums](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/SHA256SUMS.txt)
 
-A 500 GB file is within the intended size range, subject to available disk space, filesystem maximum file size (use NTFS or another large-file-capable filesystem), client behavior, and any reverse proxy or tunnel limits. PeerShare cannot override limits imposed by an external provider. For large uploads, choose a transport that supports streaming arbitrarily large request bodies and long-lived connections. Keep the PC awake for the duration. No 500 GB end-to-end transfer has been verified yet.
+- **Installer** — Installs for the current user. Setup checks Windows compatibility and tests the bundled runtime before copying files. Windows may show an unknown publisher warning. Verify the file using PowerShell `Get-FileHash .\filename.exe` and compare it with the checksum list.
+- **Portable** — Extract the entire ZIP into a new folder. Open **HostSide.exe** or **ClientSide.exe**. Leave the host’s cloudflared.exe beside HostSide.exe. Both apps include .NET 8. The client needs no tunnel software.
+- **Upgrading PeerShare 0.3** — Close the old host, then install HostSide or extract its ZIP separately. HostSide uses the previous settings at `%LOCALAPPDATA%\PeerShare\settings.json` for the current Windows user, even in portable mode. Review existing users and paths before going online. Only one host can use the local port at a time.
 
-## Build and packages
+## HostSide · share from your PC
 
-On Windows with the .NET 8 SDK and Inno Setup 6, run .\package.ps1 in PowerShell to create both installers, portable ZIPs and checksums in dist/. The optional signed x64 workflow requires Azure signing credentials and is started manually.
+1. Create a username without a colon and a unique password of at least 12 characters. Enter the account’s download limit in Mbps and click **Save account**. Saving the same name replaces its password and cap. Keep passwords separate from the link.
+2. Select that account. Choose **Add files** for specific files or **Add folder** for a directory and its contents. Folders include future additions. To permit uploads, check **Allow uploads to new folder share** before adding the folder. Use a dedicated empty folder for incoming files. Files alone are read-only.
+3. Review every account and share. The public connection serves all configured accounts, each with its own permissions. The global download limit applies across accounts. Click **Apply cap** after changing it. Zero means unlimited. For example, 8 Mbps is roughly 1 MB/s before overhead. Uploads are not bandwidth capped.
+4. Click **Start server**. Test the login locally at http://127.0.0.1:8787/ on the host PC. That address only works on the host. Do not forward port 8787.
+5. Click **Share online** and confirm. Wait for the public login check to finish. The app uses a temporary HTTPS address ending in trycloudflare.com. No domain or router changes are needed.
+6. Choose a link below. Send it to the intended person and send their login details separately. Keep HostSide open, the PC awake and the files in place.
+7. **Stop sharing** ends internet access. **Stop server** also stops local access. A new sharing session gets a new URL. Use **Remove share** to revoke a path or **Remove** to remove an account and its shares. Already downloaded copies remain with the recipient. An active download can continue after a permission change.
 
-## Use
+### Give access to a collection
 
-Create an account with a unique password of at least 12 characters. Select the account, add files or folders, and start the server. Test at http://127.0.0.1:8787. To allow uploads, check the upload option before adding a folder share. Files are read-only by default. Set per-user and global download Mbps; zero means unlimited. One transfer at a time per account. The global cap applies to outbound downloads, not inbound uploads. The transfer dashboard reports bytes and speed.
+Click **Copy public link**. The recipient can paste this home link into ClientSide or open it in a browser. Each account sees only the items assigned to it.
 
-## Remote access
+### Send one browser download
 
-1. Extract the whole ZIP or install the update. Close any earlier PeerShare instance.
-2. Add a unique account, select it, and assign a non-sensitive test file. Review all accounts and shares before going online.
-3. Click **Start server**, then **Share online** and confirm. Wait for **Copy public link** to become available. PeerShare checks that the public address requests a login.
-4. Send the https://...trycloudflare.com/ link. Send credentials separately. The recipient opens the link in a browser, signs in, and selects a file. No app is needed on their end.
-5. Leave the computer awake and PeerShare open. **Stop sharing** ends the tunnel. **Stop server** also stops local access. A new session gets a different address. Never forward port 8787.
+Select a row in the shared items list and click **Copy download link** below it. For a shared folder, choose a file inside it. Paste the copied link into a message. The recipient opens it in a browser, signs in if prompted, and saves the file. The browser may remember the login for that session.
 
-The local address is only for this computer. The included unmodified cloudflared 2026.12.2 helper (Apache 2.0) creates an outbound [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/). This testing service has no uptime guarantee. Cloudflare terminates HTTPS and can see passwords and content. Use disposable credentials. Large downloads may disconnect and uploads are subject to proxy limits. An existing cloudflared config file or a network blocking outbound tunnels can interfere. For production use, configure a trusted private network or managed HTTPS gateway.
+The link contains no password. It is a shortcut to the file, not a one-time permission. For access to just one file, create an account with only that file assigned. A folder share grants access to its other contents too.
 
-## Security and limitations
+## ClientSide · receive files
 
-Prototype, not security audited. A global authentication request limit applies to all requests, including legitimate users. Use an access gateway with additional brute-force protection. Do not share sensitive files before review; do not share directories writable by untrusted local users. Reparse points are rejected but filesystem changes during requests can race checks. Existing downloads are not immediately revoked. Uploads need sufficient free disk space; there is no disk quota. A crash may leave partial files in the destination directory.
+1. Verify who sent the address. Ask for the **public home link** and your assigned username and password. Use direct file links in a browser.
+2. Open ClientSide. Paste the full HTTPS address, enter the credentials and click **Connect**. The client does not save the password to disk.
+3. Double-click an item or select **Open / Download**. Folders open in the list. For a file, choose a new destination filename. Existing files are never overwritten. Watch progress at the bottom. **Cancel** stops the operation. Retry a canceled download from the beginning.
+4. Use **Back** to return to the parent listing or **Refresh** for changes. **Upload** is available only inside a writable folder. Choose one file with a new name. Confirm it appears after refresh.
+5. Click **Disconnect** to end the session before connecting to a different host.
 
+## Troubleshooting
 
+| Symptom | What to check |
+| --- | --- |
+| No public link | Start the server, assign a file to an account and click Share online. Check that cloudflared.exe is present. Existing cloudflared configuration or a restrictive network can prevent a Quick Tunnel. |
+| Link stopped working | Ask for the current session’s link. The host must stay awake and connected. |
+| Wrong account or repeated browser prompts | Confirm the exact username and password. Try a private browser window to avoid cached credentials. |
+| Item missing or access denied | Confirm the share belongs to this account and still exists. HostSide rejects reparse points such as junctions. |
+| Upload unavailable | Open a writable folder. Check host disk space, duplicate names and proxy size limits. |
+| Slow or interrupted transfer | Check both download caps and the host’s upstream speed. One active transfer per account is supported. There is a shared request limit of 60 per minute. Wait a minute after a rate-limit response. |
+
+### Transfer limits and privacy
+
+HostSide streams files using 64-bit byte counts and supports single HTTP byte ranges. ClientSide restarts interrupted transfers. Uploads use temporary files on the destination volume. There is no disk quota. A crash may leave partial files. Avoid paths writable by untrusted local users. File changes during requests can race permission checks.
+
+[Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) are for testing and have no uptime guarantee. Very large transfers, including 500 GB, have not been verified. Use a properly reviewed private network or authenticated gateway for sensitive or production use.
+
+## Building from source
+
+With the .NET 8 SDK and Inno Setup 6 on Windows, run `.\package.ps1` in PowerShell. The script builds both apps for x64 and x86, checks the host helper against pinned hashes, and writes four installers, four ZIPs and SHA256SUMS.txt into dist. The host project is PeerShare.csproj. The client project is ClientSide/ClientSide.csproj. Only the host bundles cloudflared 2026.12.2 under its included Apache 2.0 license. The optional signed x64 host workflow requires separate signing credentials.
 

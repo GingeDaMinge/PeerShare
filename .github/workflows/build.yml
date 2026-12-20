@@ -1,4 +1,4 @@
-name: Windows packages
+name: Signed HostSide x64 (optional)
 on:
   workflow_dispatch:
 permissions:
@@ -47,7 +47,7 @@ jobs:
           if (!$tool) { throw "SignTool unavailable" }
           $metadata = @{Endpoint=$env:SIGNING_ENDPOINT;CodeSigningAccountName=$env:SIGNING_ACCOUNT;CertificateProfileName=$env:SIGNING_PROFILE} | ConvertTo-Json
           $metadata | Set-Content "$env:RUNNER_TEMP\signing.json"
-          foreach ($file in @('publish/PeerShare.exe')) {
+          foreach ($file in @('publish/HostSide.exe')) {
             & $tool.FullName sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib "$env:SIGNING_DLL" /dmdf "$env:RUNNER_TEMP\signing.json" $file
             if ($LASTEXITCODE -ne 0) { throw "Signing failed: $file" }
             & $tool.FullName verify /pa /v $file
@@ -55,13 +55,13 @@ jobs:
           }
       - name: Package signed portable version
         shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath dist/PeerShare-Portable-x64.zip
+        run: Compress-Archive -Path publish/* -DestinationPath dist/HostSide-Portable-x64.zip
       - name: Build MSI
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.0.2
           if ($LASTEXITCODE -ne 0) { throw "WiX installation failed" }
-          wix build installer/PeerShare.wxs -arch x64 -d "PublishDir=$PWD\publish" -o dist/PeerShare-x64.msi
+          wix build installer/PeerShare.wxs -arch x64 -d "PublishDir=$PWD\publish" -o dist/HostSide-x64.msi
           if ($LASTEXITCODE -ne 0) { throw "MSI build failed" }
       - name: Build EXE installer
         shell: pwsh
@@ -71,8 +71,8 @@ jobs:
             choco install innosetup --yes --no-progress
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
-          New-Item -ItemType Directory -Force publish/x64 | Out-Null
-          Copy-Item publish/PeerShare.exe,publish/cloudflared.exe,publish/cloudflared-LICENSE.txt publish/x64/
+          New-Item -ItemType Directory -Force publish/HostSide/x64 | Out-Null
+          Copy-Item publish/HostSide.exe,publish/cloudflared.exe,publish/cloudflared-LICENSE.txt publish/HostSide/x64/
           & $iscc installer/PeerShare.iss
           if ($LASTEXITCODE -ne 0) { throw "EXE installer build failed" }
       - name: Sign and verify installers
@@ -92,7 +92,7 @@ jobs:
           if (!$tool) { throw "SignTool unavailable" }
           $metadata = @{Endpoint=$env:SIGNING_ENDPOINT;CodeSigningAccountName=$env:SIGNING_ACCOUNT;CertificateProfileName=$env:SIGNING_PROFILE} | ConvertTo-Json
           $metadata | Set-Content "$env:RUNNER_TEMP\signing.json"
-          foreach ($file in @('dist/PeerShare-x64.msi','dist/PeerShare-Setup-x64.exe')) {
+          foreach ($file in @('dist/HostSide-x64.msi','dist/HostSide-Setup-x64.exe')) {
             & $tool.FullName sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib "$env:SIGNING_DLL" /dmdf "$env:RUNNER_TEMP\signing.json" $file
             if ($LASTEXITCODE -ne 0) { throw "Signing failed: $file" }
             & $tool.FullName verify /pa /v $file
@@ -101,7 +101,7 @@ jobs:
       - name: Verify packages and generate checksums
         shell: pwsh
         run: |
-          $names = @('PeerShare-x64.msi','PeerShare-Setup-x64.exe','PeerShare-Portable-x64.zip')
+          $names = @('HostSide-x64.msi','HostSide-Setup-x64.exe','HostSide-Portable-x64.zip')
           $lines = foreach ($name in $names) {
             $file = Get-Item "dist/$name" -ErrorAction Stop
             if ($file.Length -eq 0) { throw "Empty package: $name" }
@@ -110,7 +110,7 @@ jobs:
           $lines | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: PeerShare-Windows-packages
+          name: HostSide-Windows-packages
           path: |
             dist/*.msi
             dist/*.exe
@@ -121,14 +121,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.3.0-build.${{ github.run_id }}"
+          $tag = "v0.4.0-build.${{ github.run_id }}"
           $assets = @(Get-ChildItem dist -File | Where-Object { $_.Extension -in '.msi','.exe','.zip' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object FullName)
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag @assets --target "${{ github.sha }}" --title "PeerShare 0.3.0 (build ${{ github.run_number }})" --prerelease --notes "Authenticode-signed Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
+            gh release create $tag @assets --target "${{ github.sha }}" --title "HostSide 0.4.0 (build ${{ github.run_number }})" --prerelease --notes "Authenticode-signed Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
           }
           if ($LASTEXITCODE -ne 0) { throw "Release publishing failed" }
+
 
 

@@ -1,23 +1,24 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="PeerShare" Manufacturer="PeerShare" Version="0.3.0" UpgradeCode="A48E75C1-55F7-459D-B9C0-2FEF54B87A91" Scope="perMachine">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of PeerShare is already installed." />
+  <Package Name="HostSide" Manufacturer="HostSide" Version="0.4.0" UpgradeCode="A48E75C1-55F7-459D-B9C0-2FEF54B87A91" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of HostSide is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="PeerShare">
+      <Directory Id="INSTALLFOLDER" Name="HostSide">
         <Component Id="Application" Guid="*">
           <File Id="Tunnel" Source="$(var.PublishDir)\cloudflared.exe" />
           <File Id="TunnelLicense" Source="$(var.PublishDir)\cloudflared-LICENSE.txt" />
-          <File Id="PeerShareExe" Source="$(var.PublishDir)\PeerShare.exe" KeyPath="yes" />
+          <File Id="HostSideExe" Source="$(var.PublishDir)\HostSide.exe" KeyPath="yes" />
         </Component>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="MenuShortcut" Guid="B8D595B1-E1D4-4DD6-A4FA-7D5D688E0D54">
-        <Shortcut Id="LaunchPeerShare" Name="PeerShare" Target="[INSTALLFOLDER]PeerShare.exe" WorkingDirectory="INSTALLFOLDER" />
-        <RegistryValue Root="HKLM" Key="Software\PeerShare" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+        <Shortcut Id="LaunchHostSide" Name="HostSide" Target="[INSTALLFOLDER]HostSide.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\HostSide" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
-    <Feature Id="Main" Title="PeerShare" Level="1"><ComponentRef Id="Application" /><ComponentRef Id="MenuShortcut" /></Feature>
+    <Feature Id="Main" Title="HostSide" Level="1"><ComponentRef Id="Application" /><ComponentRef Id="MenuShortcut" /></Feature>
   </Package>
 </Wix>
+
 

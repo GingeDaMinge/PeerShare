@@ -1,18 +1,25 @@
 #ifndef Target
 #define Target "x64"
 #endif
+#ifndef App
+#define App "HostSide"
+#endif
 [Setup]
 MinVersion=10.0.14393
 SetupLogging=no
+#if App == "HostSide"
 AppId={{A48E75C1-55F7-459D-B9C0-2FEF54B87A91}
-AppName=PeerShare
-AppVersion=0.3.0
+#else
+AppId={{23833477-544A-4962-A4DB-55086FAFBF71}
+#endif
+AppName={#App}
+AppVersion=0.4.0
 AppPublisher=PeerShare
-DefaultDirName={autopf}\PeerShare
-DefaultGroupName=PeerShare
+DefaultDirName={autopf}\{#App}
+DefaultGroupName={#App}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=PeerShare-Setup-{#Target}
+OutputBaseFilename={#App}-Setup-{#Target}
 Compression=zip
 SolidCompression=yes
 WizardStyle=modern
@@ -21,18 +28,26 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 #endif
 PrivilegesRequired=lowest
-UninstallDisplayIcon={app}\PeerShare.exe
+UninstallDisplayIcon={app}\{#App}.exe
 [Files]
-Source: "..\publish\{#Target}\PeerShare.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\publish\{#Target}\cloudflared.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\publish\{#Target}\cloudflared-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\{#App}\{#Target}\{#App}.exe"; DestDir: "{app}"; Flags: ignoreversion
+#if App == "HostSide"
+Source: "..\publish\{#App}\{#Target}\cloudflared.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\{#App}\{#Target}\cloudflared-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+#endif
+#if App == "HostSide"
+[InstallDelete]
+Type: files; Name: "{app}\PeerShare.exe"
+Type: files; Name: "{userprograms}\PeerShare\PeerShare.lnk"
+Type: files; Name: "{userdesktop}\PeerShare.lnk"
+#endif
 [Icons]
-Name: "{group}\PeerShare"; Filename: "{app}\PeerShare.exe"
-Name: "{autodesktop}\PeerShare"; Filename: "{app}\PeerShare.exe"; Tasks: desktopicon
+Name: "{group}\{#App}"; Filename: "{app}\{#App}.exe"
+Name: "{autodesktop}\{#App}"; Filename: "{app}\{#App}.exe"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Run]
-Filename: "{app}\PeerShare.exe"; Description: "Launch PeerShare"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\{#App}.exe"; Description: "Launch {#App}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 
 [Code]
@@ -41,12 +56,13 @@ var
   Code: Integer;
 begin
   Result := '';
-  ExtractTemporaryFile('PeerShare.exe');
-  if not Exec(ExpandConstant('{tmp}\PeerShare.exe'), '--check-runtime',
+  ExtractTemporaryFile('{#App}.exe');
+  if not Exec(ExpandConstant('{tmp}\{#App}.exe'), '--check-runtime',
               ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) then
     Result := 'Setup could not launch the bundled runtime. ' + SysErrorMessage(Code)
   else if Code <> 0 then
-    Result := 'The bundled .NET Desktop and ASP.NET Core runtime check failed (code ' +
+    Result := 'The bundled .NET runtime check failed (code ' +
               IntToStr(Code) + '). Check Windows updates and available temporary disk space before retrying.';
 end;
+
 

@@ -24,17 +24,20 @@ jobs:
             if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
           }
           ./package.ps1 -Compiler $compiler
-          foreach ($arch in 'x64','x86') {
-            $probe = Start-Process "publish/$arch/PeerShare.exe" -ArgumentList '--check-runtime' -Wait -PassThru
+          foreach ($app in "HostSide","ClientSide") { foreach ($arch in 'x64','x86') {
+            $probe = Start-Process "publish/$app/$arch/$app.exe" -ArgumentList '--check-runtime' -Wait -PassThru
             if ($probe.ExitCode) { throw "Runtime check failed for $arch" }
-          }
+          } }
       - name: Publish unsigned Windows prototype
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = @(Get-ChildItem dist -File | ForEach-Object FullName)
-          if ($assets.Count -ne 5) { throw 'Incomplete release' }
-          gh release create v0.3.0 @assets --target "$env:GITHUB_SHA" --title "PeerShare 0.3.0 for Windows" --prerelease --notes "Unsigned prototype. Choose x64 for 64-bit Windows or x86 for 32-bit Windows. Run Setup for a per-user installation or extract the portable ZIP and run PeerShare.exe. Both include .NET. Verify downloads with SHA256SUMS.txt. For temporary access choose Start server, then Share online. Uses Cloudflare Quick Tunnels for testing. Use non-sensitive files and unique credentials."
+          if ($assets.Count -ne 9) { throw 'Incomplete release' }
+          gh release create v0.4.0 @assets --target "$env:GITHUB_SHA" --title "HostSide and ClientSide 0.4.0 for Windows" --prerelease --notes "HostSide shares files. ClientSide connects to a host. Download only the app you need. Unsigned prototype. Choose x64 for 64-bit Windows or x86 for 32-bit Windows. Run Setup for a per-user installation or extract the portable ZIP and open HostSide.exe or ClientSide.exe. Both include .NET. Verify downloads with SHA256SUMS.txt. HostSide: select Start server, then Share online. Copy public link for ClientSide or browser browsing. Select a share and Copy download link for a single browser download. [Full instructions](https://github.com/GingeDaMinge/PeerShare#readme). Uses Cloudflare Quick Tunnels for testing. Use non-sensitive files and unique credentials."
+
+
+
 
 
