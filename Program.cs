@@ -44,7 +44,7 @@ class Dashboard:Form {
  void RemoveAccount(){if(users.SelectedItem is not string n)return;lock(gate){data.Accounts.RemoveAll(a=>a.Name==n);data.Shares.RemoveAll(s=>s.User==n);Save();}}
  void RemoveShare(){int i=shares.SelectedIndex;if(i<0)return;lock(gate){data.Shares.RemoveAt(i);Save();}}
  void Add(bool folder){if(users.SelectedItem is not string n)throw new Exception("Select an account first.");string[] paths;if(folder){using var d=new FolderBrowserDialog();if(d.ShowDialog()!=DialogResult.OK)return;paths=new[]{d.SelectedPath};}else{using var d=new OpenFileDialog{Multiselect=true};if(d.ShowDialog()!=DialogResult.OK)return;paths=d.FileNames;}lock(gate){foreach(var p in paths)data.Shares.Add(new(Guid.NewGuid().ToString("N"),p,n,folder&&writable.Checked));Save();}}
- async Task Toggle(){start.Enabled=false;try{if(server!=null){await server.StopAsync();await server.DisposeAsync();server=null;status.Text="Offline";start.Text="Start server";return;}var b=WebApplication.CreateBuilder();b.WebHost.UseUrls("http://127.0.0.1:8787");b.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=106954752);var app=b.Build();app.Run(Handle);await app.StartAsync();server=app;status.Text="Online • http://127.0.0.1:8787";start.Text="Stop server";}catch(Exception e){MessageBox.Show(e.Message);}finally{start.Enabled=true;}}
+ async Task Toggle(){start.Enabled=false;try{if(server!=null){await server.StopAsync();await server.DisposeAsync();server=null;status.Text="Offline";start.Text="Start server";return;}var b=WebApplication.CreateBuilder();b.WebHost.UseUrls("http://127.0.0.1:8787");b.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=null);var app=b.Build();app.Run(Handle);await app.StartAsync();server=app;status.Text="Online • http://127.0.0.1:8787";start.Text="Stop server";}catch(Exception e){MessageBox.Show(e.Message);}finally{start.Enabled=true;}}
  static string E(string s)=>WebUtility.HtmlEncode(s);
  static string Link(string id,string relative)=>"/s/"+id+"?p="+Uri.EscapeDataString(relative);
  static bool Safe(string path){for(var p=path;!string.IsNullOrEmpty(p);p=Path.GetDirectoryName(p)){if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return false;}return true;}
@@ -68,14 +68,40 @@ class Dashboard:Form {
  finally{live.TryRemove(id,out _);sem.Release();}
  }
  async Task Upload(HttpContext c,Account a,Share share,string target){
- if(!share.Upload||!c.Request.HasFormContentType){c.Response.StatusCode=403;return;}
+ if(!share.Upload||!Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(c.Request.ContentType,out var media)||!string.Equals(media.MediaType.Value,"multipart/form-data",StringComparison.OrdinalIgnoreCase)){c.Response.StatusCode=403;return;}
+ var boundary=Microsoft.Net.Http.Headers.HeaderUtilities.RemoveQuotes(media.Boundary).Value;
+ if(string.IsNullOrWhiteSpace(boundary)||boundary.Length>128){c.Response.StatusCode=400;return;}
  var sem=transfers.GetOrAdd(a.Name,_=>new(1));await sem.WaitAsync(c.RequestAborted);var id=Guid.NewGuid();string? temp=null;try{
- live[id]=$"{a.Name} | Upload | Receiving";
- var form=await c.Request.ReadFormAsync(c.RequestAborted);if(form["token"].ToString()!=Token(a,share,target)){c.Response.StatusCode=403;return;}var file=form.Files.GetFile("file");if(file==null||form.Files.Count!=1||file.Length>100*1024*1024){c.Response.StatusCode=400;return;}
- var name=file.FileName;if(name!=Path.GetFileName(name)||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name.Length==0||name.EndsWith('.')||name.EndsWith(' ')||name.StartsWith(".peershare-",StringComparison.OrdinalIgnoreCase)||System.Text.RegularExpressions.Regex.IsMatch(name,@"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])(?:\.|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase)){c.Response.StatusCode=400;return;}
- var dest=Path.Combine(target,name);if(File.Exists(dest)||Directory.Exists(dest)){c.Response.StatusCode=409;return;}temp=Path.Combine(target,".peershare-"+Guid.NewGuid().ToString("N")+".partial");
- using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){using var input=file.OpenReadStream();var buf=new byte[65536];long total=0;int n;while((n=await input.ReadAsync(buf,c.RequestAborted))>0){total+=n;await output.WriteAsync(buf.AsMemory(0,n),c.RequestAborted);live[id]=$"{a.Name} | Upload | {name} | {total:N0}/{file.Length:N0} B (saving)";}}
- if(!Safe(target)){c.Response.StatusCode=403;return;}File.Move(temp,dest,false);temp=null;var relative=Path.GetRelativePath(share.Path,target);c.Response.Redirect(Link(share.Id,relative=="."?"":relative));
- }finally{if(temp!=null)try{File.Delete(temp);}catch{}live.TryRemove(id,out _);sem.Release();}
+ // Stream directly to the destination volume. Only metadata is bounded, not file bytes.
+ var reader=new Microsoft.AspNetCore.WebUtilities.MultipartReader(boundary,c.Request.Body){BodyLengthLimit=null,HeadersCountLimit=16,HeadersLengthLimit=16384};
+ var tokenSection=await reader.ReadNextSectionAsync(c.RequestAborted);
+ if(tokenSection==null||!Microsoft.Net.Http.Headers.ContentDispositionHeaderValue.TryParse(tokenSection.ContentDisposition,out var tokenHeader)||!string.Equals(tokenHeader.DispositionType.Value,"form-data",StringComparison.OrdinalIgnoreCase)||Microsoft.Net.Http.Headers.HeaderUtilities.RemoveQuotes(tokenHeader.Name).Value!="token"||tokenHeader.FileName.HasValue||tokenHeader.FileNameStar.HasValue){c.Response.StatusCode=403;return;}
+ var tokenBytes=new byte[65];int tokenLength=0;
+ while(tokenLength<tokenBytes.Length){int n=await tokenSection.Body.ReadAsync(tokenBytes.AsMemory(tokenLength),c.RequestAborted);if(n==0)break;tokenLength+=n;}
+ var expected=Encoding.ASCII.GetBytes(Token(a,share,target));
+ if(tokenLength!=expected.Length||!CryptographicOperations.FixedTimeEquals(tokenBytes.AsSpan(0,tokenLength),expected)){c.Response.StatusCode=403;return;}
+ var section=await reader.ReadNextSectionAsync(c.RequestAborted);
+ if(section==null||!Microsoft.Net.Http.Headers.ContentDispositionHeaderValue.TryParse(section.ContentDisposition,out var disposition)||!string.Equals(disposition.DispositionType.Value,"form-data",StringComparison.OrdinalIgnoreCase)||Microsoft.Net.Http.Headers.HeaderUtilities.RemoveQuotes(disposition.Name).Value!="file"){c.Response.StatusCode=400;return;}
+ var name=Microsoft.Net.Http.Headers.HeaderUtilities.RemoveQuotes(disposition.FileNameStar.HasValue?disposition.FileNameStar:disposition.FileName).Value??"";
+ if(name!=Path.GetFileName(name)||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name.Length==0||name.EndsWith('.')||name.EndsWith(' ')||name.StartsWith(".peershare-",StringComparison.OrdinalIgnoreCase)||System.Text.RegularExpressions.Regex.IsMatch(name,@"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])(?:\.|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase)){c.Response.StatusCode=400;return;}
+ var dest=Path.Combine(target,name);if(File.Exists(dest)||Directory.Exists(dest)){c.Response.StatusCode=409;return;}
+ if(!Safe(target)){c.Response.StatusCode=403;return;}
+ temp=Path.Combine(target,".peershare-"+Guid.NewGuid().ToString("N")+".partial");
+ live[id]=$"{a.Name} | Upload | {name} | Starting";
+ using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.SequentialScan)){
+ var buf=new byte[65536];long total=0;var clock=System.Diagnostics.Stopwatch.StartNew();int n;
+ while((n=await section.Body.ReadAsync(buf.AsMemory(),c.RequestAborted))>0){
+ await output.WriteAsync(buf.AsMemory(0,n),c.RequestAborted);total+=n;
+ live[id]=$"{a.Name} | Upload | {name} | {total:N0} B | {total*8.0/Math.Max(.01,clock.Elapsed.TotalSeconds)/1000000:F2} Mbps";
+ }
+ await output.FlushAsync(c.RequestAborted);
+ }
+ if(await reader.ReadNextSectionAsync(c.RequestAborted)!=null){c.Response.StatusCode=400;return;}
+ if(!Safe(target)){c.Response.StatusCode=403;return;}
+ lock(gate){if(!data.Shares.Any(x=>x.Id==share.Id&&x.User==a.Name&&x.Upload)||!data.Accounts.Contains(a)){c.Response.StatusCode=403;return;}File.Move(temp,dest,false);}
+ temp=null;var relative=Path.GetRelativePath(share.Path,target);c.Response.Redirect(Link(share.Id,relative=="."?"":relative));
+ }catch(InvalidDataException){if(!c.Response.HasStarted)c.Response.StatusCode=400;else c.Abort();}
+ catch(IOException){if(!c.Response.HasStarted)c.Response.StatusCode=507;else c.Abort();}
+ finally{if(temp!=null)try{File.Delete(temp);}catch{}live.TryRemove(id,out _);sem.Release();}
  }
 }
