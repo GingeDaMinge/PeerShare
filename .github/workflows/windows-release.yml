@@ -35,5 +35,6 @@ jobs:
         run: |
           $assets = @(Get-ChildItem dist -File | ForEach-Object FullName)
           if ($assets.Count -ne 5) { throw 'Incomplete release' }
-          gh release create v0.2.0 @assets --target "$env:GITHUB_SHA" --title "PeerShare 0.2.0 for Windows" --prerelease --notes "Unsigned prototype. Choose x64 for 64-bit Windows or x86 for 32-bit Windows. Run Setup for a per-user installation or extract the portable ZIP and run PeerShare.exe. Both include .NET. Verify downloads with SHA256SUMS.txt. Remote access requires separate HTTPS configuration."
+          gh release create v0.3.0 @assets --target "$env:GITHUB_SHA" --title "PeerShare 0.3.0 for Windows" --prerelease --notes "Unsigned prototype. Choose x64 for 64-bit Windows or x86 for 32-bit Windows. Run Setup for a per-user installation or extract the portable ZIP and run PeerShare.exe. Both include .NET. Verify downloads with SHA256SUMS.txt. For temporary access choose Start server, then Share online. Uses Cloudflare Quick Tunnels for testing. Use non-sensitive files and unique credentials."
+
 

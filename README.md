@@ -4,12 +4,12 @@ Native Windows Forms file-sharing prototype using ASP.NET Core. Share files and 
 
 ## Windows downloads
 
-[PeerShare 0.2.0](https://github.com/GingeDaMinge/PeerShare/releases/tag/v0.2.0) is an unsigned prototype. Windows may show an unknown publisher warning. Check downloads against SHA256SUMS.txt on the release page.
+[PeerShare 0.3.0](https://github.com/GingeDaMinge/PeerShare/releases/tag/v0.3.0) is an unsigned prototype. Windows may show an unknown publisher warning. Check downloads against SHA256SUMS.txt on the release page.
 
 | Windows | Install for the current user | Portable (no installation) |
 | --- | --- | --- |
-| 64-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Setup-x64.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Portable-x64.zip) |
-| 32-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Setup-x86.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Portable-x86.zip) |
+| 64-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Setup-x64.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Portable-x64.zip) |
+| 32-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Setup-x86.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.3.0/PeerShare-Portable-x86.zip) |
 
 Choose x64 for most PCs. Run the installer or extract the ZIP and open PeerShare.exe. Both include .NET and use %LOCALAPPDATA%\PeerShare\settings.json on this PC. Portable copies leave settings and runtime cache files on the host. The server starts only when you click **Start server**.
 
@@ -33,10 +33,17 @@ Create an account with a unique password of at least 12 characters. Select the a
 
 ## Remote access
 
-The server binds to loopback only. Use a trusted HTTPS reverse proxy or authenticated private overlay. Do not expose plain HTTP or forward port 8787 directly. External tunnels may impose upload size and duration limits; verify these before selecting a provider for very large files.
+1. Extract the whole ZIP or install the update. Close any earlier PeerShare instance.
+2. Add a unique account, select it, and assign a non-sensitive test file. Review all accounts and shares before going online.
+3. Click **Start server**, then **Share online** and confirm. Wait for **Copy public link** to become available. PeerShare checks that the public address requests a login.
+4. Send the https://...trycloudflare.com/ link. Send credentials separately. The recipient opens the link in a browser, signs in, and selects a file. No app is needed on their end.
+5. Leave the computer awake and PeerShare open. **Stop sharing** ends the tunnel. **Stop server** also stops local access. A new session gets a different address. Never forward port 8787.
+
+The local address is only for this computer. The included unmodified cloudflared 2026.12.2 helper (Apache 2.0) creates an outbound [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/). This testing service has no uptime guarantee. Cloudflare terminates HTTPS and can see passwords and content. Use disposable credentials. Large downloads may disconnect and uploads are subject to proxy limits. An existing cloudflared config file or a network blocking outbound tunnels can interfere. For production use, configure a trusted private network or managed HTTPS gateway.
 
 ## Security and limitations
 
 Prototype, not security audited. A global authentication request limit applies to all requests, including legitimate users. Use an access gateway with additional brute-force protection. Do not share sensitive files before review; do not share directories writable by untrusted local users. Reparse points are rejected but filesystem changes during requests can race checks. Existing downloads are not immediately revoked. Uploads need sufficient free disk space; there is no disk quota. A crash may leave partial files in the destination directory.
+
 
 

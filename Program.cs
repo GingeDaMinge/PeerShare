@@ -27,7 +27,7 @@ static class Program {
    }
    System.Windows.Forms.Application.Run(new Dashboard()); }
 }
-class Dashboard:Form {
+partial class Dashboard:Form {
  readonly string store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PeerShare","settings.json");
  Settings data=new(new(),new()); readonly object gate=new(); WebApplication? server;
  readonly ListBox users=new(), shares=new(); readonly TextBox name=new(), password=new(){UseSystemPasswordChar=true};
@@ -46,7 +46,7 @@ class Dashboard:Form {
  public Dashboard(){Text="PeerShare | Personal file server";Size=new(1020,900);MinimumSize=new(800,600);BackColor=Color.FromArgb(19,25,39);ForeColor=Color.White;Font=new("Segoe UI",11);try{if(File.Exists(store))data=JsonSerializer.Deserialize<Settings>(File.ReadAllText(store))??data;}catch(Exception e){MessageBox.Show(e.Message);}
  var root=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new(24)};Controls.Add(root);
  root.Controls.Add(new Label{Text="PeerShare",Font=new("Segoe UI",30,FontStyle.Bold),AutoSize=true});root.Controls.Add(new Label{Text="Your files. Your PC. Your rules.",AutoSize=true});
- var row=new FlowLayoutPanel{Width=900,Height=65};row.Controls.Add(start);row.Controls.Add(status);row.Controls.Add(new Label{Text="Global download Mbps (0=unlimited)",AutoSize=true});global.Value=(decimal)data.GlobalMbps;row.Controls.Add(global);row.Controls.Add(Btn("Apply cap",()=>{lock(gate){data=data with {GlobalMbps=(double)global.Value};Save();}}));root.Controls.Add(row);start.Click+=async (_,_)=>await Toggle();
+ var row=new FlowLayoutPanel{Width=900,Height=65};row.Controls.Add(start);row.Controls.Add(status);row.Controls.Add(new Label{Text="Global download Mbps (0=unlimited)",AutoSize=true});global.Value=(decimal)data.GlobalMbps;row.Controls.Add(global);row.Controls.Add(Btn("Apply cap",()=>{lock(gate){data=data with {GlobalMbps=(double)global.Value};Save();}}));root.Controls.Add(row);AddSharing(root);start.Click+=async (_,_)=>await Toggle();
  root.Controls.Add(new Label{Text="01  •  Accounts and bandwidth (Mbps; 0 = unlimited)",AutoSize=true});var inputs=new FlowLayoutPanel{Width=900,Height=65};name.PlaceholderText="Username";password.PlaceholderText="Password (12+ characters)";name.Width=160;password.Width=250;inputs.Controls.AddRange(new Control[]{name,password,speed,Btn("Save account",SaveAccount),Btn("Remove",RemoveAccount)});root.Controls.Add(inputs);users.Size=new(850,130);root.Controls.Add(users);
  root.Controls.Add(new Label{Text="02  •  Shared files and folders — select an account first",AutoSize=true});var actions=new FlowLayoutPanel{Width=900,Height=50};actions.Controls.AddRange(new Control[]{Btn("Add files",()=>Add(false)),Btn("Add folder",()=>Add(true)),Btn("Remove share",RemoveShare),writable});root.Controls.Add(actions);shares.Size=new(850,170);root.Controls.Add(shares);root.Controls.Add(new Label{Text="03  •  Live transfers",AutoSize=true});root.Controls.Add(activity);refresh.Tick+=(_,_)=>{activity.Items.Clear();foreach(var v in live.Values)activity.Items.Add(v);};refresh.Start();FormClosed+=(_,_)=>refresh.Dispose();RefreshLists(); }
  Button Btn(string text,Action action){var b=new Button{Text=text,AutoSize=true,BackColor=Color.FromArgb(43,65,100),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};b.Click+=(_,_)=>{try{action();}catch(Exception e){MessageBox.Show(e.Message);}};return b;}
@@ -56,7 +56,7 @@ class Dashboard:Form {
  void RemoveAccount(){if(users.SelectedItem is not string n)return;lock(gate){data.Accounts.RemoveAll(a=>a.Name==n);data.Shares.RemoveAll(s=>s.User==n);Save();}}
  void RemoveShare(){int i=shares.SelectedIndex;if(i<0)return;lock(gate){data.Shares.RemoveAt(i);Save();}}
  void Add(bool folder){if(users.SelectedItem is not string n)throw new Exception("Select an account first.");string[] paths;if(folder){using var d=new FolderBrowserDialog();if(d.ShowDialog()!=DialogResult.OK)return;paths=new[]{d.SelectedPath};}else{using var d=new OpenFileDialog{Multiselect=true};if(d.ShowDialog()!=DialogResult.OK)return;paths=d.FileNames;}lock(gate){foreach(var p in paths)data.Shares.Add(new(Guid.NewGuid().ToString("N"),p,n,folder&&writable.Checked));Save();}}
- async Task Toggle(){start.Enabled=false;try{if(server!=null){await server.StopAsync();await server.DisposeAsync();server=null;status.Text="Offline";start.Text="Start server";return;}var b=WebApplication.CreateBuilder();b.WebHost.UseUrls("http://127.0.0.1:8787");b.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=null);var app=b.Build();app.Run(HandleRequest);await app.StartAsync();server=app;status.Text="Online • http://127.0.0.1:8787";start.Text="Stop server";}catch(Exception e){MessageBox.Show(e.Message);}finally{start.Enabled=true;}}
+ async Task Toggle(){start.Enabled=false;try{if(server!=null){Disconnect();internet.Enabled=false;address.Text="Start the server to enable Internet sharing.";await server.StopAsync();await server.DisposeAsync();server=null;status.Text="Offline";start.Text="Start server";return;}var b=WebApplication.CreateBuilder();b.WebHost.UseUrls("http://127.0.0.1:8787");b.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=null);var app=b.Build();app.Run(c=>{var host=c.Request.Host.Host;if(host!="127.0.0.1" && host!="localhost" && host!=publicHost){c.Response.StatusCode=404;return Task.CompletedTask;}return HandleRequest(c);});await app.StartAsync();server=app;internet.Enabled=true;address.Text="Choose Share online for a public link.";status.Text="This PC • http://127.0.0.1:8787";start.Text="Stop server";}catch(Exception e){MessageBox.Show(e.Message);}finally{start.Enabled=true;}}
  static string E(string s)=>WebUtility.HtmlEncode(s);
  static string Link(string id,string relative)=>"/s/"+id+"?p="+Uri.EscapeDataString(relative);
  static bool Safe(string path){for(var p=path;!string.IsNullOrEmpty(p);p=Path.GetDirectoryName(p)){if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return false;}return true;}
@@ -117,4 +117,5 @@ class Dashboard:Form {
  finally{if(temp!=null)try{File.Delete(temp);}catch{}live.TryRemove(id,out _);sem.Release();}
  }
 }
+
 

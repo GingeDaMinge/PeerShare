@@ -6,7 +6,7 @@ MinVersion=10.0.14393
 SetupLogging=no
 AppId={{A48E75C1-55F7-459D-B9C0-2FEF54B87A91}
 AppName=PeerShare
-AppVersion=0.2.0
+AppVersion=0.3.0
 AppPublisher=PeerShare
 DefaultDirName={autopf}\PeerShare
 DefaultGroupName=PeerShare
@@ -24,6 +24,8 @@ PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\PeerShare.exe
 [Files]
 Source: "..\publish\{#Target}\PeerShare.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\{#Target}\cloudflared.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\{#Target}\cloudflared-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\PeerShare"; Filename: "{app}\PeerShare.exe"
 Name: "{autodesktop}\PeerShare"; Filename: "{app}\PeerShare.exe"; Tasks: desktopicon
@@ -47,3 +49,4 @@ begin
     Result := 'The bundled .NET Desktop and ASP.NET Core runtime check failed (code ' +
               IntToStr(Code) + '). Check Windows updates and available temporary disk space before retrying.';
 end;
+
