@@ -23,7 +23,40 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item README.md publish/
-          Compress-Archive -Path publish/* -DestinationPath dist/PeerShare-Portable-x64.zip
+      - name: Install signing client
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Trusted.Signing.Client -Version 1.0.95 -OutputDirectory "$env:RUNNER_TEMP\signing-client" -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw "Signing client installation failed" }
+          $dll = Get-ChildItem "$env:RUNNER_TEMP\signing-client" -Recurse -Filter Azure.CodeSigning.Dlib.dll | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          if (!$dll) { throw "Signing client DLL not found" }
+          "SIGNING_DLL=$($dll.FullName)" | Out-File $env:GITHUB_ENV -Append
+      - name: Sign and verify application
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+          SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+          SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+        run: |
+          foreach ($key in @('AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_CLIENT_SECRET','SIGNING_ENDPOINT','SIGNING_ACCOUNT','SIGNING_PROFILE')) {
+            if (-not [Environment]::GetEnvironmentVariable($key)) { throw "Missing signing configuration: $key" }
+          }
+          $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object { $_.Directory.Name -eq 'x64' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$tool) { throw "SignTool unavailable" }
+          $metadata = @{Endpoint=$env:SIGNING_ENDPOINT;CodeSigningAccountName=$env:SIGNING_ACCOUNT;CertificateProfileName=$env:SIGNING_PROFILE} | ConvertTo-Json
+          $metadata | Set-Content "$env:RUNNER_TEMP\signing.json"
+          foreach ($file in @('publish/PeerShare.exe')) {
+            & $tool.FullName sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib "$env:SIGNING_DLL" /dmdf "$env:RUNNER_TEMP\signing.json" $file
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed: $file" }
+            & $tool.FullName verify /pa /v $file
+            if ($LASTEXITCODE -ne 0) { throw "Signature verification failed: $file" }
+          }
+      - name: Package signed portable version
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath dist/PeerShare-Portable-x64.zip
       - name: Build MSI
         shell: pwsh
         run: |
@@ -41,6 +74,29 @@ jobs:
           }
           & $iscc installer/PeerShare.iss
           if ($LASTEXITCODE -ne 0) { throw "EXE installer build failed" }
+      - name: Sign and verify installers
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+          SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+          SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+        run: |
+          foreach ($key in @('AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_CLIENT_SECRET','SIGNING_ENDPOINT','SIGNING_ACCOUNT','SIGNING_PROFILE')) {
+            if (-not [Environment]::GetEnvironmentVariable($key)) { throw "Missing signing configuration: $key" }
+          }
+          $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object { $_.Directory.Name -eq 'x64' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$tool) { throw "SignTool unavailable" }
+          $metadata = @{Endpoint=$env:SIGNING_ENDPOINT;CodeSigningAccountName=$env:SIGNING_ACCOUNT;CertificateProfileName=$env:SIGNING_PROFILE} | ConvertTo-Json
+          $metadata | Set-Content "$env:RUNNER_TEMP\signing.json"
+          foreach ($file in @('dist/PeerShare-x64.msi','dist/PeerShare-Setup-x64.exe')) {
+            & $tool.FullName sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib "$env:SIGNING_DLL" /dmdf "$env:RUNNER_TEMP\signing.json" $file
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed: $file" }
+            & $tool.FullName verify /pa /v $file
+            if ($LASTEXITCODE -ne 0) { throw "Signature verification failed: $file" }
+          }
       - name: Verify packages and generate checksums
         shell: pwsh
         run: |
@@ -64,12 +120,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.1.0-build.${{ github.run_id }}"
+          $tag = "v0.2.0-build.${{ github.run_id }}"
           $assets = @(Get-ChildItem dist -File | Where-Object { $_.Extension -in '.msi','.exe','.zip' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object FullName)
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag @assets --target "${{ github.sha }}" --title "PeerShare 0.1.0 (build ${{ github.run_number }})" --prerelease --notes "Unsigned Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
+            gh release create $tag @assets --target "${{ github.sha }}" --title "PeerShare 0.2.0 (build ${{ github.run_number }})" --prerelease --notes "Authenticode-signed Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
           }
           if ($LASTEXITCODE -ne 0) { throw "Release publishing failed" }
