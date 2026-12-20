@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="HostSide" Manufacturer="HostSide" Version="0.4.0" UpgradeCode="A48E75C1-55F7-459D-B9C0-2FEF54B87A91" Scope="perMachine">
+  <Package Name="HostSide" Manufacturer="HostSide" Version="0.5.0" UpgradeCode="A48E75C1-55F7-459D-B9C0-2FEF54B87A91" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of HostSide is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -20,5 +20,6 @@
     <Feature Id="Main" Title="HostSide" Level="1"><ComponentRef Id="Application" /><ComponentRef Id="MenuShortcut" /></Feature>
   </Package>
 </Wix>
+
 
 

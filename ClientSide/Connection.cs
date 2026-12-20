@@ -8,6 +8,7 @@ record Listing(string Path,List<Entry> Items,string? Token);
 
 sealed class Connection : IDisposable {
     readonly HttpClient http;
+    public Func<CancellationToken,Task> Ready = _=>Task.CompletedTask;
     public Connection(string address,string username,string password){
         if(!Uri.TryCreate(address.Trim(),UriKind.Absolute,out var uri) ||
             !(uri.Scheme=="https" || uri.Scheme=="http" && uri.Host=="127.0.0.1") ||
@@ -41,7 +42,7 @@ sealed class Connection : IDisposable {
             _=>$"Host returned HTTP {(int)reply.StatusCode}. Check the current link with the host."
         });
     }
-    public async Task<Listing?> Open(string path,Func<string?> save,Action<long,long?> progress,CancellationToken ct){
+    public async Task<Listing?> Open(string path,Func<long?,Task<string?>> save,Action<long,long?> progress,CancellationToken ct){
         using var reply=await http.GetAsync(Target(path),HttpCompletionOption.ResponseHeadersRead,ct);
         Check(reply);
         var type=reply.Content.Headers.ContentType?.MediaType;
@@ -70,7 +71,7 @@ sealed class Connection : IDisposable {
             return new(path,items,token.Success?WebUtility.HtmlDecode(token.Groups[1].Value):null);
         }
         if(path=="/" || type!="application/octet-stream")throw new IOException("Unexpected response from host.");
-        var dest=save();
+        var dest=await save(reply.Content.Headers.ContentLength);
         if(dest==null)throw new OperationCanceledException();
         var temp=Path.Combine(Path.GetDirectoryName(dest)!,Guid.NewGuid()+".part");
         try {
@@ -79,13 +80,14 @@ sealed class Connection : IDisposable {
             await using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true)){
                 var source=await reply.Content.ReadAsStreamAsync(ct);
                 var bytes=new byte[131072];
-                var watch=System.Diagnostics.Stopwatch.StartNew();
+                
                 while(true){
+                    await Ready(ct).ConfigureAwait(false);
                     int count=await source.ReadAsync(bytes,ct).ConfigureAwait(false);
                     if(count==0)break;
                     await output.WriteAsync(bytes.AsMemory(0,count),ct).ConfigureAwait(false);
                     total+=count;
-                    if(watch.ElapsedMilliseconds>=150){progress(total,expected);watch.Restart();}
+                    progress(total,expected);
                 }
             }
             ct.ThrowIfCancellationRequested();
@@ -94,14 +96,31 @@ sealed class Connection : IDisposable {
         } finally {if(File.Exists(temp)) File.Delete(temp);}
         return null;
     }
-    public async Task Upload(Listing folder,string file,CancellationToken ct){
+    public async Task Upload(Listing folder,string file,CancellationToken ct,Action<long> progress){
         if(folder.Token==null)throw new IOException("Read-only folder.");
         using var body=new MultipartFormDataContent();
         body.Add(new StringContent(folder.Token),"token");
-        body.Add(new StreamContent(File.OpenRead(file)),"file",Path.GetFileName(file));
+        body.Add(new MeasuredContent(file,progress,Ready),"file",Path.GetFileName(file));
         using var req=new HttpRequestMessage(HttpMethod.Post,Target(folder.Path)){Content=body};
         using var reply=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
         if(reply.StatusCode!=HttpStatusCode.Found)Check(reply);
+    }
+}
+
+
+sealed class MeasuredContent(string path,Action<long> report,Func<CancellationToken,Task> ready):HttpContent {
+    readonly long length=new FileInfo(path).Length;
+    protected override bool TryComputeLength(out long size){size=length;return true;}
+    protected override Task SerializeToStreamAsync(Stream output,TransportContext? context)=>SerializeToStreamAsync(output,context,CancellationToken.None);
+    protected override async Task SerializeToStreamAsync(Stream output,TransportContext? context,CancellationToken ct){
+        await using var source=File.OpenRead(path);
+        var bytes=new byte[65536]; long total=0;
+        int n;
+        while((n=await source.ReadAsync(bytes,ct).ConfigureAwait(false))>0){
+            await ready(ct).ConfigureAwait(false);
+            await output.WriteAsync(bytes.AsMemory(0,n),ct).ConfigureAwait(false);
+            report(total+=n);
+        }
     }
 }
 

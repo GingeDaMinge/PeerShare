@@ -3,8 +3,6 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 partial class Dashboard {
-    readonly Button direct=new(){Text="Copy download link",AutoSize=true,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(43,65,100),Enabled=false};
-
     static string DownloadLink(string home,Share share,string selected){
         var root=Path.GetFullPath(share.Path);
         var file=Path.GetFullPath(selected);
@@ -18,41 +16,9 @@ partial class Dashboard {
         return new Uri(new Uri(home),Link(share.Id,relative)).AbsoluteUri;
     }
 
-    void CopyDownload(){
-        try {
-            if(shares.SelectedIndex<0){MessageBox.Show("Select a file or folder in the shared items list first.");return;}
-            var share=data.Shares[shares.SelectedIndex];
-            var file=share.Path;
-            if(Directory.Exists(file)){
-                using var picker=new OpenFileDialog{InitialDirectory=file,Title="Choose one file inside the shared folder",RestoreDirectory=true};
-                if(picker.ShowDialog(this)!=DialogResult.OK)return;
-                file=picker.FileName;
-            }
-            if(!copyLink.Enabled || tunnel is not {HasExited:false})throw new IOException("Start Internet sharing first.");
-            Clipboard.SetText(DownloadLink(address.Text,share,file));
-            MessageBox.Show(this,$"Browser download link copied for {Path.GetFileName(file)}. The recipient must sign in as {share.User}. Send the password separately.","HostSide");
-        }catch(Exception ex){MessageBox.Show(ex.Message,"Download link");}
-    }
-    readonly TextBox address=new(){Width=410,ReadOnly=true,Text="Start the server to enable Internet sharing."};
-    readonly Button internet=new(){Text="Share online",AutoSize=true,Enabled=false};
-    readonly Button copyLink=new(){Text="Copy public link",AutoSize=true,Enabled=false};
     volatile string? publicHost;
     Process? tunnel;
     CancellationTokenSource? session;
-
-    void AddSharing(FlowLayoutPanel root){
-        var row=new FlowLayoutPanel{Width=910,Height=52};
-        row.Controls.AddRange(new Control[]{internet,address,copyLink});
-        direct.Click+=(_,_)=>CopyDownload();
-        copyLink.EnabledChanged+=(_,_)=>direct.Enabled=copyLink.Enabled;
-        root.Controls.Add(row);
-        internet.Click+=async (_,_)=>await ShareOnline();
-        copyLink.Click+=(_,_)=>{
-            try { Clipboard.SetText(address.Text); }
-            catch(Exception ex){MessageBox.Show(ex.Message);}
-        };
-        FormClosing+=(_,_)=>Disconnect();
-    }
 
     void Disconnect(){
         publicHost=null; session?.Cancel();
@@ -61,10 +27,10 @@ partial class Dashboard {
         tunnel=null;
         try { if(child is {HasExited:false}) child.Kill(); }
         catch(InvalidOperationException){}
-        catch(System.ComponentModel.Win32Exception ex){ MessageBox.Show("Check cloudflared in Task Manager: "+ex.Message); }
+        catch(System.ComponentModel.Win32Exception ex){ Note("Check cloudflared in Task Manager: "+ex.Message); }
         child?.Dispose();
-        copyLink.Enabled=false;
-        internet.Text="Share online";
+        direct.IsEnabled=copyLink.IsEnabled=false;
+        internet.Content="Share online";
         address.Text="Internet sharing off";
     }
 
@@ -72,13 +38,13 @@ partial class Dashboard {
         if(session!=null){Disconnect();return;}
         if(server==null)return;
         if(!data.Shares.Any(s=>data.Accounts.Any(a=>a.Name==s.User))){
-            MessageBox.Show("Create an account and assign a file or folder first.");return;
+            Note("Create an account and assign a file or folder first.");return;
         }
-        if(MessageBox.Show(this,"Create a temporary public link through Cloudflare? All configured accounts and their shares will be available behind the login. Cloudflare terminates HTTPS and can see credentials and file contents. Use unique passwords and non-sensitive test files only. Large transfers may be interrupted.","Share online",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        if(!await Ask("Create a temporary public link through Cloudflare? All configured accounts and their shares will be available behind the login. Cloudflare terminates HTTPS and can see credentials and file contents. Use unique passwords and non-sensitive test files only. Large transfers may be interrupted."))return;
         using var current=new CancellationTokenSource();
         session=current;
         var token=current.Token;
-        internet.Text="Stop sharing";
+        internet.Content="Stop sharing";
         try{
             address.Text="Checking Cloudflare helper...";
             var path=Path.Combine(AppContext.BaseDirectory,"cloudflared.exe");
@@ -121,7 +87,7 @@ partial class Dashboard {
                     if((int)reply.StatusCode==401 && reply.Headers.WwwAuthenticate.Any(h=>h.Scheme=="Basic" && h.Parameter=="realm=\"HostSide\", charset=\"UTF-8\"")){
                         token.ThrowIfCancellationRequested();
                         address.Text=url;
-                        copyLink.Enabled=true;
+                        direct.IsEnabled=copyLink.IsEnabled=true;
                         await exit;
                         token.ThrowIfCancellationRequested();
                         throw new IOException("The tunnel closed. Choose Share online to reconnect.");
@@ -131,10 +97,11 @@ partial class Dashboard {
             }
             throw new IOException("The public login did not respond. Check your network and try again.");
         }catch(Exception ex){
-            if(session==current){Disconnect();MessageBox.Show(ex.Message,"Internet sharing");}
+            if(session==current){Disconnect();Note(ex.Message);}
         }
     }
 }
+
 
 
 

@@ -2,6 +2,14 @@
 
 Share selected files from one PC with another person. **HostSide** runs on the PC that holds the files. The recipient can use **ClientSide** or just a browser. Both computers need to be online at the same time.
 
+## Pulse dashboard
+
+Both Windows apps use Avalonia UI. Select **System** to follow the Windows light or dark appearance, or choose **Light** or **Dark** independently. **Reduce motion** disables smooth scrolling of the chart and progress interpolation. Each app remembers its preferences in the current Windows profile.
+
+The **Overview** chart measures file data over the last minute. Green is downloads and purple is uploads, named from the recipient’s perspective in both apps. The graph shows bytes per second. Account caps use bits per second. HostSide shows recently authenticated users, not a guaranteed list of open browsers. A pulsing dot indicates an active transfer.
+
+Open **Overview** to see active and recent transfers. Use **Pause** and **Resume** during a transfer. Pausing temporarily stops the app from processing more chunks. Buffered data may still move and long pauses can time out. This does not resume an interrupted session. Browser uploads without a known file length show bytes received instead of a percentage.
+
 ## Which option do I need?
 
 | What you want to do | What to use | Link to send or request |
@@ -13,29 +21,29 @@ Share selected files from one PC with another person. **HostSide** runs on the P
 
 > **Testing release.** Use non-sensitive files and a unique password. Cloudflare handles HTTPS for the temporary public link and can see credentials and contents. These builds are unsigned and have not been security audited.
 
-## Windows downloads · 0.4.0
+## Windows downloads · 0.5.0
 
 Choose **64-bit** for most PCs. Check **Settings → System → About → System type** if unsure. Choose just one package for your role.
 
 | App | Windows | Installer EXE | No installation ZIP |
 | --- | --- | --- | --- |
-| **HostSide** | 64-bit (x64) | [Install HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Setup-x64.exe) | [Portable HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Portable-x64.zip) |
-| **HostSide** | 32-bit (x86) | [Install HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Setup-x86.exe) | [Portable HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/HostSide-Portable-x86.zip) |
-| **ClientSide** | 64-bit (x64) | [Install ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Setup-x64.exe) | [Portable ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Portable-x64.zip) |
-| **ClientSide** | 32-bit (x86) | [Install ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Setup-x86.exe) | [Portable ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/ClientSide-Portable-x86.zip) |
+| **HostSide** | 64-bit (x64) | [Install HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/HostSide-Setup-x64.exe) | [Portable HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/HostSide-Portable-x64.zip) |
+| **HostSide** | 32-bit (x86) | [Install HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/HostSide-Setup-x86.exe) | [Portable HostSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/HostSide-Portable-x86.zip) |
+| **ClientSide** | 64-bit (x64) | [Install ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/ClientSide-Setup-x64.exe) | [Portable ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/ClientSide-Portable-x64.zip) |
+| **ClientSide** | 32-bit (x86) | [Install ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/ClientSide-Setup-x86.exe) | [Portable ClientSide](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/ClientSide-Portable-x86.zip) |
 
-[All release files](https://github.com/GingeDaMinge/PeerShare/releases/tag/v0.4.0) · [SHA-256 checksums](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.4.0/SHA256SUMS.txt)
+[All release files](https://github.com/GingeDaMinge/PeerShare/releases/tag/v0.5.0) · [SHA-256 checksums](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.5.0/SHA256SUMS.txt)
 
 - **Installer** — Installs for the current user. Setup checks Windows compatibility and tests the bundled runtime before copying files. Windows may show an unknown publisher warning. Verify the file using PowerShell `Get-FileHash .\filename.exe` and compare it with the checksum list.
 - **Portable** — Extract the entire ZIP into a new folder. Open **HostSide.exe** or **ClientSide.exe**. Leave the host’s cloudflared.exe beside HostSide.exe. Both apps include .NET 8. The client needs no tunnel software.
-- **Upgrading PeerShare 0.3** — Close the old host, then install HostSide or extract its ZIP separately. HostSide uses the previous settings at `%LOCALAPPDATA%\PeerShare\settings.json` for the current Windows user, even in portable mode. Review existing users and paths before going online. Only one host can use the local port at a time.
+- **Upgrading from PeerShare 0.3 or 0.4** — Close the old host, then install HostSide or extract its ZIP separately. HostSide uses the previous settings at `%LOCALAPPDATA%\PeerShare\settings.json` for the current Windows user, even in portable mode. Review existing users and paths before going online. Only one host can use the local port at a time.
 
 ## HostSide · share from your PC
 
-1. Create a username without a colon and a unique password of at least 12 characters. Enter the account’s download limit in Mbps and click **Save account**. Saving the same name replaces its password and cap. Keep passwords separate from the link.
-2. Select that account. Choose **Add files** for specific files or **Add folder** for a directory and its contents. Folders include future additions. To permit uploads, check **Allow uploads to new folder share** before adding the folder. Use a dedicated empty folder for incoming files. Files alone are read-only.
+1. Open **People** and create a username without a colon and a unique password of at least 12 characters. Enter the account’s download limit in Mbps and click **Save account**. Saving the same name replaces its password and cap. Keep passwords separate from the link.
+2. Open **Shares** and select that account. Choose **Add files** for specific files or **Add folder** for a directory and its contents. Folders include future additions. To permit uploads, check **Allow uploads to new folder share** before adding the folder. Use a dedicated empty folder for incoming files. Files alone are read-only.
 3. Review every account and share. The public connection serves all configured accounts, each with its own permissions. The global download limit applies across accounts. Click **Apply cap** after changing it. Zero means unlimited. For example, 8 Mbps is roughly 1 MB/s before overhead. Uploads are not bandwidth capped.
-4. Click **Start server**. Test the login locally at http://127.0.0.1:8787/ on the host PC. That address only works on the host. Do not forward port 8787.
+4. Return to **Overview** and click **Start server**. Test the login locally at http://127.0.0.1:8787/ on the host PC. That address only works on the host. Do not forward port 8787.
 5. Click **Share online** and confirm. Wait for the public login check to finish. The app uses a temporary HTTPS address ending in trycloudflare.com. No domain or router changes are needed.
 6. Choose a link below. Send it to the intended person and send their login details separately. Keep HostSide open, the PC awake and the files in place.
 7. **Stop sharing** ends internet access. **Stop server** also stops local access. A new sharing session gets a new URL. Use **Remove share** to revoke a path or **Remove** to remove an account and its shares. Already downloaded copies remain with the recipient. An active download can continue after a permission change.
@@ -46,7 +54,7 @@ Click **Copy public link**. The recipient can paste this home link into ClientSi
 
 ### Send one browser download
 
-Select a row in the shared items list and click **Copy download link** below it. For a shared folder, choose a file inside it. Paste the copied link into a message. The recipient opens it in a browser, signs in if prompted, and saves the file. The browser may remember the login for that session.
+Open **Shares**, select a row in the shared items list and click **Copy download link** below it. For a shared folder, choose a file inside it. Paste the copied link into a message. The recipient opens it in a browser, signs in if prompted, and saves the file. The browser may remember the login for that session.
 
 The link contains no password. It is a shortcut to the file, not a one-time permission. For access to just one file, create an account with only that file assigned. A folder share grants access to its other contents too.
 
@@ -54,7 +62,7 @@ The link contains no password. It is a shortcut to the file, not a one-time perm
 
 1. Verify who sent the address. Ask for the **public home link** and your assigned username and password. Use direct file links in a browser.
 2. Open ClientSide. Paste the full HTTPS address, enter the credentials and click **Connect**. The client does not save the password to disk.
-3. Double-click an item or select **Open / Download**. Folders open in the list. For a file, choose a new destination filename. Existing files are never overwritten. Watch progress at the bottom. **Cancel** stops the operation. Retry a canceled download from the beginning.
+3. Double-click an item or select **Open / Download**. Folders open in the list. For a file, choose a new destination filename. Existing files are never overwritten. Watch progress on **Overview**. **Cancel transfer** stops the operation. Retry a canceled download from the beginning.
 4. Use **Back** to return to the parent listing or **Refresh** for changes. **Upload** is available only inside a writable folder. Choose one file with a new name. Confirm it appears after refresh.
 5. Click **Disconnect** to end the session before connecting to a different host.
 
@@ -78,4 +86,5 @@ HostSide streams files using 64-bit byte counts and supports single HTTP byte ra
 ## Building from source
 
 With the .NET 8 SDK and Inno Setup 6 on Windows, run `.\package.ps1` in PowerShell. The script builds both apps for x64 and x86, checks the host helper against pinned hashes, and writes four installers, four ZIPs and SHA256SUMS.txt into dist. The host project is PeerShare.csproj. The client project is ClientSide/ClientSide.csproj. Only the host bundles cloudflared 2026.12.2 under its included Apache 2.0 license. The optional signed x64 host workflow requires separate signing credentials.
+
 
