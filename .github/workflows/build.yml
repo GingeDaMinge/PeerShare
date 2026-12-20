@@ -1,7 +1,5 @@
 name: Windows packages
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
@@ -72,6 +70,8 @@ jobs:
             choco install innosetup --yes --no-progress
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
+          New-Item -ItemType Directory -Force publish/x64 | Out-Null
+          Copy-Item publish/PeerShare.exe publish/x64/
           & $iscc installer/PeerShare.iss
           if ($LASTEXITCODE -ne 0) { throw "EXE installer build failed" }
       - name: Sign and verify installers
@@ -129,3 +129,4 @@ jobs:
             gh release create $tag @assets --target "${{ github.sha }}" --title "PeerShare 0.2.0 (build ${{ github.run_number }})" --prerelease --notes "Authenticode-signed Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
           }
           if ($LASTEXITCODE -ne 0) { throw "Release publishing failed" }
+

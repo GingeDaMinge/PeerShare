@@ -2,6 +2,21 @@
 
 Native Windows Forms file-sharing prototype using ASP.NET Core. Share files and folders from your Windows PC using per-account permissions, password authentication, optional uploads, resumable downloads, bandwidth controls and a live transfer dashboard.
 
+## Windows downloads
+
+[PeerShare 0.2.0](https://github.com/GingeDaMinge/PeerShare/releases/tag/v0.2.0) is an unsigned prototype. Windows may show an unknown publisher warning. Check downloads against SHA256SUMS.txt on the release page.
+
+| Windows | Install for the current user | Portable (no installation) |
+| --- | --- | --- |
+| 64-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Setup-x64.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Portable-x64.zip) |
+| 32-bit | [Setup EXE](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Setup-x86.exe) | [Portable ZIP](https://github.com/GingeDaMinge/PeerShare/releases/download/v0.2.0/PeerShare-Portable-x86.zip) |
+
+Choose x64 for most PCs. Run the installer or extract the ZIP and open PeerShare.exe. Both include .NET and use %LOCALAPPDATA%\PeerShare\settings.json on this PC. Portable copies leave settings and runtime cache files on the host. The server starts only when you click **Start server**.
+
+### Prerequisites
+
+Setup requires Windows 10 build 14393 or newer and checks architecture and installation space. Before copying files, it runs an offline test of the included .NET 8 Windows Forms and ASP.NET Core components without starting the server. The app carries its own runtime even when system .NET is missing. No separate SDK, runtime installer or administrator access is needed. Unsupported Windows versions require an OS upgrade.
+
 ## Large files
 
 PeerShare imposes no configured file-size limit on downloads or uploads. Both transfer directions use bounded streaming buffers and 64-bit byte counts. Uploads stream directly into a temporary file on the destination volume, rather than buffering the complete request in memory or a system temporary directory. Completed uploads are renamed without overwriting existing files. Interrupted uploads are cleaned up when possible; uploads themselves are not resumable. A compatible download client can resume a download using a single HTTP byte range.
@@ -10,7 +25,7 @@ A 500 GB file is within the intended size range, subject to available disk space
 
 ## Build and packages
 
-Install the .NET 8 SDK on Windows, run build.bat, then launch publish/PeerShare.exe. GitHub Actions is configured to build MSI, EXE installer and portable ZIP packages. The release pipeline requires trusted Authenticode signing credentials before publication. See the workflow for configuration; never commit secrets. Windows compilation, installation and signed release publication are not yet verified.
+On Windows with the .NET 8 SDK and Inno Setup 6, run .\package.ps1 in PowerShell to create both installers, portable ZIPs and checksums in dist/. The optional signed x64 workflow requires Azure signing credentials and is started manually.
 
 ## Use
 
@@ -23,3 +38,5 @@ The server binds to loopback only. Use a trusted HTTPS reverse proxy or authenti
 ## Security and limitations
 
 Prototype, not security audited. A global authentication request limit applies to all requests, including legitimate users. Use an access gateway with additional brute-force protection. Do not share sensitive files before review; do not share directories writable by untrusted local users. Reparse points are rejected but filesystem changes during requests can race checks. Existing downloads are not immediately revoked. Uploads need sufficient free disk space; there is no disk quota. A crash may leave partial files in the destination directory.
+
+
