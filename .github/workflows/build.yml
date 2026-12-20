@@ -1,5 +1,13 @@
-name: Windows build
-on: [push, workflow_dispatch]
+name: Windows packages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: windows-latest
@@ -8,8 +16,60 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+      - name: Publish self-contained executable
+        shell: pwsh
+        run: |
+          dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o publish
+          if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item README.md publish/
+          Compress-Archive -Path publish/* -DestinationPath dist/PeerShare-Portable-x64.zip
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { throw "WiX installation failed" }
+          wix build installer/PeerShare.wxs -arch x64 -d "PublishDir=$PWD\publish" -o dist/PeerShare-x64.msi
+          if ($LASTEXITCODE -ne 0) { throw "MSI build failed" }
+      - name: Build EXE installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
+          }
+          & $iscc installer/PeerShare.iss
+          if ($LASTEXITCODE -ne 0) { throw "EXE installer build failed" }
+      - name: Verify packages and generate checksums
+        shell: pwsh
+        run: |
+          $names = @('PeerShare-x64.msi','PeerShare-Setup-x64.exe','PeerShare-Portable-x64.zip')
+          $lines = foreach ($name in $names) {
+            $file = Get-Item "dist/$name" -ErrorAction Stop
+            if ($file.Length -eq 0) { throw "Empty package: $name" }
+            "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $name"
+          }
+          $lines | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: PeerShare-Windows-x64
-          path: publish/
+          name: PeerShare-Windows-packages
+          path: |
+            dist/*.msi
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+      - name: Publish downloadable prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v0.1.0-build.${{ github.run_id }}"
+          $assets = @(Get-ChildItem dist -File | Where-Object { $_.Extension -in '.msi','.exe','.zip' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object FullName)
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            gh release create $tag @assets --target "${{ github.sha }}" --title "PeerShare 0.1.0 (build ${{ github.run_number }})" --prerelease --notes "Unsigned Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Release publishing failed" }
