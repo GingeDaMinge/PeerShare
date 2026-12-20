@@ -1,5 +1,5 @@
 partial class Dashboard {
- readonly TextBox link=Field("https://…trycloudflare.com/",330),user=Field("Username",160),pass=Field("Password",170,true);
+ readonly TextBox link=Field("HTTPS or peershare:// home link",330),user=Field("Username",160),pass=Field("Password",170,true);
  readonly ListBox files=new(){Height=310};
  readonly TextBlock hostName=Txt("No host connected",16,true),info=Txt("Paste the home link below."),path=Txt("Shared with me",19,true);
  readonly Button connect,cancel,back,refresh,open,upload,browse;
@@ -17,7 +17,7 @@ partial class Dashboard {
   browse=Do("Browse shared files",()=>ShowPage(pages[1].page),true);
   browse.HorizontalAlignment=HorizontalAlignment.Stretch;
   var side=Stack(Txt("Current host",19,true),hostName,info,browse);
-  var tools=Card(Stack(Row(link,user,pass,connect),Row(cancel,Txt("Connect only to a trusted host. Passwords are not saved.",14))));
+  var tools=Card(Stack(Row(link,user,pass,connect),Row(cancel,Txt("Verify the full link with the host. Passwords are not saved.",14))));
   var cancelFile=Do("Cancel",()=>active?.Cancel());
   var browser=Card(Stack(path,Row(back,refresh,open,upload,cancelFile),files,Txt("Double-click a file to save it. Uploads require a writable folder.",14)));
   files.DoubleTapped+=async (_,_)=>await Selected();
@@ -94,4 +94,5 @@ partial class Dashboard {
   await Load(last.folder.Path,last.title,true);Note("Upload complete.");
  }
 }
+
 

@@ -11,8 +11,8 @@ partial class Dashboard {
   if(!check && File.Exists(store))try{data=System.Text.Json.JsonSerializer.Deserialize<Settings>(File.ReadAllText(store))??data;}catch(Exception e){throw new IOException("Cannot read host settings",e);}
   global.Value=(decimal)data.GlobalMbps;
   start=Btn("Start server",Toggle,true);
-  internet=Btn("Share online",ShareOnline);internet.IsEnabled=false;
-  copyLink=Btn("Copy public link",async ()=>{await Clipboard!.SetTextAsync(address.Text);Note("Public link copied. Send login details separately.");},true);
+  internet=Btn("Share online",()=>listener!=null?StopDirect():ShareOnline());internet.IsEnabled=false;
+  copyLink=Btn("Copy public link",async ()=>{await Clipboard!.SetTextAsync(directLink??address.Text);Note("Link copied. Send login details separately.");},true);
   copyLink.IsEnabled=false;copyLink.HorizontalAlignment=HorizontalAlignment.Stretch;
   direct=Btn("Copy download link",CopyDownload,true);direct.IsEnabled=false;
   var side=Stack(Txt("Recent users",19,true),activity,copyLink);
@@ -24,10 +24,10 @@ partial class Dashboard {
     Txt("Global download limit",17,true),Row(global,Txt("Mbps"),Do("Apply cap",()=>{lock(gate){data=data with{GlobalMbps=(double)(global.Value??0)};Save();Note("Global cap updated.");}}))));
   var files=Card(Stack(Txt("Shared files and folders",24,true),Txt("Choose an account before adding files. Folder access includes future additions."),
     Row(account,Btn("Add files",()=>Add(false)),Btn("Add folder",()=>Add(true)),writable),shares,
-    Row(direct,Do("Remove share",RemoveShare)),Txt("Start Internet sharing on Overview to enable browser download links.",14)));
+    Row(direct,Do("Remove share",RemoveShare)),Txt("Browser links require Cloudflare sharing or Direct with a trusted PFX certificate.",14)));
   users.SelectionChanged+=(_,_)=>{if(users.SelectedIndex>=0){var a=data.Accounts[users.SelectedIndex];name.Text=a.Name;speed.Value=(decimal)a.Mbps;account.SelectedItem=a.Name;}};
   RefreshLists();status.Text="Offline";
-  Build("HostSide",side,tools,("People",people),("Shares",files));
+  Build("HostSide",side,tools,("People",people),("Shares",files),("Direct",DirectPage()));
   Closing+=(_,_)=>Disconnect();
   if(check){using var probe=WebApplication.CreateSlimBuilder().Build();}
  }
@@ -49,7 +49,7 @@ partial class Dashboard {
     if(online.Count>2)activity.Children.Add(Txt($"+ {online.Count-2} more",12));
    }
   }
-  status.Text=copyLink.IsEnabled?"●  Sharing online":server==null?"Offline":"Local  •  http://127.0.0.1:8787";
+  status.Text=listener!=null?"●  Direct HTTPS":copyLink.IsEnabled?"●  Sharing online":server==null?"Offline":"Local  •  http://127.0.0.1:8787";
  }
  async Task<bool> Ask(string text){
   var win=new Window{Title="HostSide",Width=510,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};
@@ -61,6 +61,7 @@ partial class Dashboard {
  void RefreshLists(){
   var selected=account.SelectedItem as string;
   users.ItemsSource=data.Accounts.Select(a=>$"{a.Name}     •     {(a.Mbps==0?"Unlimited":a.Mbps+" Mbps")}").ToArray();
+  var prev=directUser.SelectedItem;directUser.ItemsSource=data.Accounts.Select(a=>a.Name).ToArray();directUser.SelectedItem=prev;
   account.ItemsSource=data.Accounts.Select(a=>a.Name).ToArray();
   account.SelectedItem=selected;
   shares.ItemsSource=data.Shares.Select(s=>$"{s.User}   •   {(s.Upload?"Read/write":"Read only")}   •   {s.Path}").ToArray();
@@ -74,13 +75,14 @@ partial class Dashboard {
  async Task CopyDownload(){
   if(shares.SelectedIndex<0)throw new Exception("Select a shared item first.");
   var share=data.Shares[shares.SelectedIndex];
+  if(listener!=null && (permitted!=share.User || !direct.IsEnabled))throw new IOException("Choose a share for the active browser account.");
   var file=share.Path;
   if(Directory.Exists(file)){
    var selection=await StorageProvider.OpenFilePickerAsync(new(){SuggestedStartLocation=await StorageProvider.TryGetFolderFromPathAsync(file),Title="Choose one file inside the shared folder"});
    if(selection.Count==0)return;
    file=selection[0].TryGetLocalPath()!;
   }
-  if(!copyLink.IsEnabled||tunnel is not {HasExited:false})throw new Exception("Start Internet sharing first.");
+  if(!copyLink.IsEnabled||(listener==null && tunnel is not {HasExited:false}))throw new Exception("Start Internet sharing first.");
   await Clipboard!.SetTextAsync(DownloadLink(address.Text!,share,file));
   Note($"Link copied for {share.User}. Send the password separately.");
  }
@@ -97,3 +99,5 @@ partial class Dashboard {
   }
  }
 }
+
+

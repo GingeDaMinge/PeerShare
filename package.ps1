@@ -5,7 +5,7 @@ $files = foreach ($app in 'HostSide','ClientSide') {
   $project = if ($app -eq 'HostSide') { 'PeerShare.csproj' } else { 'ClientSide/ClientSide.csproj' }
   foreach ($arch in 'x64','x86') {
     $dir = "publish/$app/$arch"
-    dotnet publish $project -c Release -r "win-$arch" --self-contained true -p:Version=0.5.0 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $dir | Out-Host
+    dotnet publish $project -c Release -r "win-$arch" --self-contained true -p:Version=0.6.0 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $dir | Out-Host
     if ($LASTEXITCODE) { throw "Publish failed for $arch" }
     $reader = [IO.BinaryReader]::new([IO.File]::OpenRead("$PWD/$dir/$app.exe"))
     try {
@@ -26,6 +26,7 @@ $files = foreach ($app in 'HostSide','ClientSide') {
 }
 }
 $files | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+
 
 
 

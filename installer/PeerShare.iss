@@ -13,7 +13,7 @@ AppId={{A48E75C1-55F7-459D-B9C0-2FEF54B87A91}
 AppId={{23833477-544A-4962-A4DB-55086FAFBF71}
 #endif
 AppName={#App}
-AppVersion=0.5.0
+AppVersion=0.6.0
 AppPublisher=PeerShare
 DefaultDirName={autopf}\{#App}
 DefaultGroupName={#App}
@@ -64,6 +64,7 @@ begin
     Result := 'The bundled .NET runtime check failed (code ' +
               IntToStr(Code) + '). Check Windows updates and available temporary disk space before retrying.';
 end;
+
 
 
 

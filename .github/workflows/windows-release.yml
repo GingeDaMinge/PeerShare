@@ -35,7 +35,8 @@ jobs:
         run: |
           $assets = @(Get-ChildItem dist -File | ForEach-Object FullName)
           if ($assets.Count -ne 9) { throw 'Incomplete release' }
-          gh release create v0.5.0 @assets --target "$env:GITHUB_SHA" --title "HostSide and ClientSide 0.5.0 for Windows" --prerelease --notes "Pulse introduces Avalonia dashboards with live bandwidth charts, pause and resume, and System, Light and Dark themes. HostSide shares files. ClientSide connects to a host. Download only the app you need. Unsigned prototype. Choose x64 for 64-bit Windows or x86 for 32-bit Windows. Run Setup for a per-user installation or extract the portable ZIP and open HostSide.exe or ClientSide.exe. Both include .NET. Verify downloads with SHA256SUMS.txt. HostSide: select Start server, then Share online. Copy public link for ClientSide or browser browsing. Select a share and Copy download link for a single browser download. [Full instructions](https://github.com/GingeDaMinge/PeerShare#readme). Uses Cloudflare Quick Tunnels for testing. Use non-sensitive files and unique credentials."
+          gh release create v0.6.0 @assets --target "$env:GITHUB_SHA" --title "HostSide and ClientSide 0.6.0 for Windows" --prerelease --notes "Direct HTTPS is now optional. HostSide can share with one trusted account over your static IPv4 or DNS name. Choose a session-specific ClientSide link or a trusted PFX for browsers. Router and firewall setup may be necessary. Cloudflare remains available. Use matching HostSide and ClientSide 0.6.0 packages. Unsigned testing release. [Download guide and screenshots](https://github.com/GingeDaMinge/PeerShare#readme)."
+
 
 
 

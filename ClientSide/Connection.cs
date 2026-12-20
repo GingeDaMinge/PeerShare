@@ -10,13 +10,27 @@ sealed class Connection : IDisposable {
     readonly HttpClient http;
     public Func<CancellationToken,Task> Ready = _=>Task.CompletedTask;
     public Connection(string address,string username,string password){
+        var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false};
+        if(address.Trim().StartsWith("peershare://",StringComparison.OrdinalIgnoreCase)){
+            if(!Uri.TryCreate(address.Trim(),UriKind.Absolute,out var pinned)||pinned.Port<1024||
+               pinned.UserInfo.Length!=0||pinned.PathAndQuery!="/"||
+               !Regex.IsMatch(pinned.Fragment,"^#[a-fA-F0-9]{64}$"))
+                throw new ArgumentException("Copy the complete direct link, including the certificate fingerprint.");
+            var pin=pinned.Fragment.Substring(1);
+            address=new UriBuilder("https",pinned.Host,pinned.Port).Uri.AbsoluteUri;
+            handler.UseProxy=false;
+            handler.ServerCertificateCustomValidationCallback=(_,cert,_,errors)=>
+                cert!=null && DateTime.Now>=cert.NotBefore && DateTime.Now<=cert.NotAfter &&
+                cert.MatchesHostname(pinned.Host,allowCommonName:false) &&
+                string.Equals(cert.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256),pin,StringComparison.OrdinalIgnoreCase);
+        }
         if(!Uri.TryCreate(address.Trim(),UriKind.Absolute,out var uri) ||
             !(uri.Scheme=="https" || uri.Scheme=="http" && uri.Host=="127.0.0.1") ||
             uri.UserInfo.Length!=0 || uri.PathAndQuery!="/" || uri.Fragment!="")
             throw new ArgumentException("Paste the host’s full HTTPS home link. Local testing uses http://127.0.0.1:8787/.");
         if(string.IsNullOrWhiteSpace(username)||username.Contains(':')||password.Length==0)
             throw new ArgumentException("Enter the username and password supplied by the host.");
-        http=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){
+        http=new(handler){
             BaseAddress=uri,Timeout=Timeout.InfiniteTimeSpan};
         http.DefaultRequestHeaders.Authorization=new("Basic",Convert.ToBase64String(
             Encoding.UTF8.GetBytes(username.Trim()+":"+password)));
@@ -123,4 +137,5 @@ sealed class MeasuredContent(string path,Action<long> report,Func<CancellationTo
         }
     }
 }
+
 
