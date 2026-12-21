@@ -13,7 +13,7 @@ AppId={{A48E75C1-55F7-459D-B9C0-2FEF54B87A91}
 AppId={{23833477-544A-4962-A4DB-55086FAFBF71}
 #endif
 AppName=PeerShare
-AppVersion=0.7.0
+AppVersion=0.7.1
 AppPublisher=PeerShare
 DefaultDirName={autopf}\{#App}
 DefaultGroupName=PeerShare

@@ -121,13 +121,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.7.0-build.${{ github.run_id }}"
+          $tag = "v0.7.1-build.${{ github.run_id }}"
           $assets = @(Get-ChildItem dist -File | Where-Object { $_.Extension -in '.msi','.exe','.zip' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object FullName)
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag @assets --target "${{ github.sha }}" --title "PeerShare 0.7.0 (build ${{ github.run_number }})" --prerelease --notes "Authenticode-signed Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
+            gh release create $tag @assets --target "${{ github.sha }}" --title "PeerShare 0.7.1 (build ${{ github.run_number }})" --prerelease --notes "Authenticode-signed Windows x64 prototype. Use either installer, or extract the portable ZIP. Remote HTTPS access requires separate configuration. Not security audited."
           }
           if ($LASTEXITCODE -ne 0) { throw "Release publishing failed" }
 

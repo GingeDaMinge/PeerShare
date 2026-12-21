@@ -50,7 +50,7 @@ partial class Dashboard {
   await Run(async ()=>{
    var input=link.Text??"";
    var invite=Invitation.Parse(input);
-   if(invite.Token==null&&legacy.IsChecked!=true)throw new IOException("This is an address only. Ask for Copy invite or choose separate login.");
+   if(invite.Token==null&&legacy.IsChecked!=true)throw new IOException("This is an address only. Ask for Copy share link or choose separate login.");
    client=new(input,user.Text??"",pass.Text??"");pass.Clear();
    hostName.Text=new Uri(invite.Home).Host;
    client.Ready=ct=>WaitForTransfer(current,ct);

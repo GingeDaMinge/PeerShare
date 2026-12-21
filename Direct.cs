@@ -37,10 +37,10 @@ partial class Dashboard {
   var certRow=Row(pick,pfxPass,pfxFile);certRow.IsVisible=false;
   certificateMode.SelectionChanged+=(_,_)=>{certRow.IsVisible=certificateMode.SelectedIndex==1;if(!certRow.IsVisible)pfxPass.Clear();};
   directSwitch=Btn("Start direct sharing",SwitchDirect,true);
-  copySession=Btn("Copy invite",async ()=>{
+  copySession=Btn("Copy share link",async ()=>{
    var options=data.Shares.Where(s=>s.User==permitted).ToArray();
    if(options.Length==1)shares.SelectedIndex=data.Shares.IndexOf(options[0]);
-   else {ShowPage(pages[2].page);Note("Select one item for the direct account, then click Copy invite.");return;}
+   else {ShowPage(pages[2].page);Note("Select one item for the direct account, then click Copy share link.");return;}
    await CopyInvite();
   });copySession.IsEnabled=false;
   directHint.TextWrapping=TextWrapping.Wrap;
@@ -95,13 +95,13 @@ partial class Dashboard {
   changing=true;start.IsEnabled=internet.IsEnabled=directSwitch.IsEnabled=directFields.IsEnabled=false;
   try{
    activeCertificate=pinned?TemporaryCertificate(host):BrowserCertificate(pfxPath!,pfxPass.Text,host);
-   string link=pinned?$"peershare://{host}:{port}/#{activeCertificate.GetCertHashString(HashAlgorithmName.SHA256)}":$"https://{host}:{port}/";
+   string link=pinned?$"https://{host}:{port}/#{activeCertificate.GetCertHashString(HashAlgorithmName.SHA256)}":$"https://{host}:{port}/";
    listener=await OpenHttps(bind,port,host,peer,user,activeCertificate);
    permitted=user;directLink=link;
    address.Text=link;copyLink.Content="Copy address only";copyLink.IsEnabled=copySession.IsEnabled=true;
    direct.IsEnabled=!pinned;
    directSwitch.Content="Stop direct sharing";internet.Content="Stop direct sharing";
-   directHint.Text=$"Listening on {bind}:{port} for {user}. "+(pinned?"Choose Copy invite and send it privately. Certificate expires "+activeCertificate.NotAfter.ToShortDateString()+".":"Use Copy invite for the app or Copy address only for browsers.")+" Test from another network.";
+   directHint.Text=$"Listening on {bind}:{port} for {user}. "+(pinned?"Paste the HTTPS invite in PeerShare Client. Browsers require a trusted PFX. Certificate expires "+activeCertificate.NotAfter.ToShortDateString()+".":"Copy share link works in browsers and PeerShare.")+" Test from another network.";
    Note("Direct HTTPS is listening. External reachability has not been tested.");
   }catch{
    activeCertificate?.Dispose();activeCertificate=null;throw;

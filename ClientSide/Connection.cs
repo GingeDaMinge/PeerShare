@@ -12,7 +12,7 @@ sealed class Connection : IDisposable {
     public Connection(string address,string username,string password){
         var parsed=Invitation.Parse(address);address=parsed.Home;
         var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false};
-        if(address.Trim().StartsWith("peershare://",StringComparison.OrdinalIgnoreCase)){
+        if(address.Contains('#')){
             if(!Uri.TryCreate(address.Trim(),UriKind.Absolute,out var pinned)||pinned.Port<1024||
                pinned.UserInfo.Length!=0||pinned.PathAndQuery!="/"||
                !Regex.IsMatch(pinned.Fragment,"^#[a-fA-F0-9]{64}$"))

@@ -5,7 +5,7 @@ $files = foreach ($app in 'HostSide') {
   $project = 'PeerShare.csproj'
   foreach ($arch in 'x64','x86') {
     $dir = "publish/$app/$arch"
-    dotnet publish $project -c Release -r "win-$arch" --self-contained true -p:Version=0.7.0 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $dir | Out-Host
+    dotnet publish $project -c Release -r "win-$arch" --self-contained true -p:Version=0.7.1 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $dir | Out-Host
     if ($LASTEXITCODE) { throw "Publish failed for $arch" }
     $reader = [IO.BinaryReader]::new([IO.File]::OpenRead("$PWD/$dir/$app.exe"))
     try {

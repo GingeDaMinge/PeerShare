@@ -12,7 +12,7 @@ partial class Dashboard {
   global.Value=(decimal)data.GlobalMbps;
   start=Btn("Start server",Toggle,true);
   internet=Btn("Share online",()=>listener!=null?StopDirect():ShareOnline());internet.IsEnabled=false;
-  copyLink=Btn("Copy address only",async ()=>{await Clipboard!.SetTextAsync(directLink??address.Text);Note("Address only. Use Shares → Copy invite to include access.");},true);
+  copyLink=Btn("Copy address only",async ()=>{await Clipboard!.SetTextAsync(directLink??address.Text);Note("Address only. Use Shares → Copy share link to include access.");},true);
   copyLink.IsEnabled=false;copyLink.HorizontalAlignment=HorizontalAlignment.Stretch;
   direct=Btn("Copy download link",CopyDownload,true);direct.IsEnabled=false;
   var side=Stack(Txt("Recent users",19,true),activity,copyLink);
@@ -24,7 +24,7 @@ partial class Dashboard {
     Txt("Global download limit",17,true),Row(global,Txt("Mbps"),Do("Apply cap",()=>{lock(gate){data=data with{GlobalMbps=(double)(global.Value??0)};Save();Note("Global cap updated.");}}))));
   var files=Card(Stack(Txt("Shared files and folders",24,true),Txt("Choose an account before adding files. Folder access includes future additions."),
     Row(account,Btn("Add files",()=>Add(false)),Btn("Add folder",()=>Add(true)),writable),shares,
-    Row(Btn("Copy invite",CopyInvite,true),Do("Revoke invites",()=>{Revoke();Note("All invite links revoked for new requests.");}),direct,Do("Remove share",RemoveShare)),Txt("Browser links require Cloudflare sharing or Direct with a trusted PFX certificate.",14)));
+    Row(Btn("Copy share link",CopyInvite,true),Do("Revoke invites",()=>{Revoke();Note("All invite links revoked for new requests.");}),direct,Do("Remove share",RemoveShare)),Txt("Browser links require Cloudflare sharing or Direct with a trusted PFX certificate.",14)));
   users.SelectionChanged+=(_,_)=>{if(users.SelectedIndex>=0){var a=data.Accounts[users.SelectedIndex];name.Text=a.Name;speed.Value=(decimal)a.Mbps;account.SelectedItem=a.Name;}};
   RefreshLists();status.Text="Offline";
   Build("PeerShare",side,tools,("People",people),("Shares",files),("Direct",DirectPage()),("Client",ClientPage()));
