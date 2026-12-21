@@ -12,23 +12,23 @@ partial class Dashboard {
   global.Value=(decimal)data.GlobalMbps;
   start=Btn("Start server",Toggle,true);
   internet=Btn("Share online",()=>listener!=null?StopDirect():ShareOnline());internet.IsEnabled=false;
-  copyLink=Btn("Copy public link",async ()=>{await Clipboard!.SetTextAsync(directLink??address.Text);Note("Link copied. Send login details separately.");},true);
+  copyLink=Btn("Copy address only",async ()=>{await Clipboard!.SetTextAsync(directLink??address.Text);Note("Address only. Use Shares → Copy invite to include access.");},true);
   copyLink.IsEnabled=false;copyLink.HorizontalAlignment=HorizontalAlignment.Stretch;
   direct=Btn("Copy download link",CopyDownload,true);direct.IsEnabled=false;
   var side=Stack(Txt("Recent users",19,true),activity,copyLink);
   activity.Height=108;activity.Spacing=9;
-  var tools=Card(Stack(Row(start,internet,Do("Manage accounts",()=>ShowPage(pages[1].page)),Do("Manage shares",()=>ShowPage(pages[2].page))),address));
+  var tools=Card(Stack(Row(start,internet,Do("Manage accounts",()=>ShowPage(pages[1].page)),Do("Shares & invites",()=>ShowPage(pages[2].page))),address));
   var people=Card(Stack(Txt("Accounts",24,true),Txt("Save an existing username to replace its password and download limit. Zero means unlimited."),
     Row(name,password,speed,Txt("Mbps"),Do("Save account",SaveAccount,true)),users,
     Row(Btn("Remove account",async ()=>{if(users.SelectedIndex>=0&&await Ask("Remove this account and all its shares?")){lock(gate){var n=data.Accounts[users.SelectedIndex].Name;data.Accounts.RemoveAll(a=>a.Name==n);data.Shares.RemoveAll(s=>s.User==n);Save();}}})),
     Txt("Global download limit",17,true),Row(global,Txt("Mbps"),Do("Apply cap",()=>{lock(gate){data=data with{GlobalMbps=(double)(global.Value??0)};Save();Note("Global cap updated.");}}))));
   var files=Card(Stack(Txt("Shared files and folders",24,true),Txt("Choose an account before adding files. Folder access includes future additions."),
     Row(account,Btn("Add files",()=>Add(false)),Btn("Add folder",()=>Add(true)),writable),shares,
-    Row(direct,Do("Remove share",RemoveShare)),Txt("Browser links require Cloudflare sharing or Direct with a trusted PFX certificate.",14)));
+    Row(Btn("Copy invite",CopyInvite,true),Do("Revoke invites",()=>{Revoke();Note("All invite links revoked for new requests.");}),direct,Do("Remove share",RemoveShare)),Txt("Browser links require Cloudflare sharing or Direct with a trusted PFX certificate.",14)));
   users.SelectionChanged+=(_,_)=>{if(users.SelectedIndex>=0){var a=data.Accounts[users.SelectedIndex];name.Text=a.Name;speed.Value=(decimal)a.Mbps;account.SelectedItem=a.Name;}};
   RefreshLists();status.Text="Offline";
-  Build("HostSide",side,tools,("People",people),("Shares",files),("Direct",DirectPage()));
-  Closing+=(_,_)=>Disconnect();
+  Build("PeerShare",side,tools,("People",people),("Shares",files),("Direct",DirectPage()),("Client",ClientPage()));
+  Closing+=(_,e)=>{if(active!=null){active.Cancel();e.Cancel=true;return;}client?.Dispose();Disconnect();};
   if(check){using var probe=WebApplication.CreateSlimBuilder().Build();}
  }
  void UpdateSide(){
@@ -52,7 +52,7 @@ partial class Dashboard {
   status.Text=listener!=null?"●  Direct HTTPS":copyLink.IsEnabled?"●  Sharing online":server==null?"Offline":"Local  •  http://127.0.0.1:8787";
  }
  async Task<bool> Ask(string text){
-  var win=new Window{Title="HostSide",Width=510,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};
+  var win=new Window{Title="PeerShare",Width=510,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};
   var msg=Txt(text);msg.TextWrapping=TextWrapping.Wrap;
   var content=Stack(msg,Row(Do("Cancel",()=>win.Close(false)),Do("Continue",()=>win.Close(true),true)));
   content.Margin=new Thickness(25);win.Content=content;
@@ -99,5 +99,7 @@ partial class Dashboard {
   }
  }
 }
+
+
 
 

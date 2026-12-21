@@ -9,10 +9,11 @@
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Direct.cs;HostUI.cs;Program.cs;InternetLink.cs;Pulse.cs" />
+    <Compile Include="Invites.cs;ClientSide/Program.cs;ClientSide/Connection.cs;Direct.cs;HostUI.cs;Program.cs;InternetLink.cs;Pulse.cs" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.9" />
   </ItemGroup>
 </Project>
+
 
 

@@ -10,7 +10,7 @@ partial class Dashboard {
  readonly NumericUpDown publicPort=new(){Minimum=1024,Maximum=65535,Value=8443,FormatString="0",Width=122};
  readonly ComboBox adapter=new(){Width=205,PlaceholderText="Local IPv4"},
    directUser=new(){Width=220,PlaceholderText="Select one account"},
-   certificateMode=new(){Width=345,ItemsSource=new[]{"ClientSide  •  automatic certificate","Browser + ClientSide  •  trusted PFX"},SelectedIndex=0};
+   certificateMode=new(){Width=345,ItemsSource=new[]{"PeerShare  •  automatic certificate","Browser + PeerShare  •  trusted PFX"},SelectedIndex=0};
  readonly TextBlock pfxFile=Txt("No certificate chosen",13),directHint=Txt("",14);
  Button directSwitch=null!,copySession=null!;
  StackPanel directFields=null!;
@@ -37,13 +37,14 @@ partial class Dashboard {
   var certRow=Row(pick,pfxPass,pfxFile);certRow.IsVisible=false;
   certificateMode.SelectionChanged+=(_,_)=>{certRow.IsVisible=certificateMode.SelectedIndex==1;if(!certRow.IsVisible)pfxPass.Clear();};
   directSwitch=Btn("Start direct sharing",SwitchDirect,true);
-  copySession=Btn("Copy direct link",async ()=>{
-   if(directLink==null)return;
-   await Clipboard!.SetTextAsync(directLink);
-   Note("Direct link copied. Send it privately and share the password separately.");
+  copySession=Btn("Copy invite",async ()=>{
+   var options=data.Shares.Where(s=>s.User==permitted).ToArray();
+   if(options.Length==1)shares.SelectedIndex=data.Shares.IndexOf(options[0]);
+   else {ShowPage(pages[2].page);Note("Select one item for the direct account, then click Copy invite.");return;}
+   await CopyInvite();
   });copySession.IsEnabled=false;
   directHint.TextWrapping=TextWrapping.Wrap;
-  directHint.Text="Start the server on Overview first. Keep Cloudflare sharing off.";
+  directHint.Text="Start the server on Host first. Keep Cloudflare sharing off.";
   directFields=Stack(Txt("Network",18,true),
     Row(publicName,Txt("TCP port"),publicPort,Txt("This PC"),adapter),
     Txt("Forward the same TCP port to this PC’s selected address. Never forward the local HTTP port 8787.",14),
@@ -97,10 +98,10 @@ partial class Dashboard {
    string link=pinned?$"peershare://{host}:{port}/#{activeCertificate.GetCertHashString(HashAlgorithmName.SHA256)}":$"https://{host}:{port}/";
    listener=await OpenHttps(bind,port,host,peer,user,activeCertificate);
    permitted=user;directLink=link;
-   address.Text=link;copyLink.Content="Copy direct link";copyLink.IsEnabled=copySession.IsEnabled=true;
+   address.Text=link;copyLink.Content="Copy address only";copyLink.IsEnabled=copySession.IsEnabled=true;
    direct.IsEnabled=!pinned;
    directSwitch.Content="Stop direct sharing";internet.Content="Stop direct sharing";
-   directHint.Text=$"Listening on {bind}:{port} for {user}. "+(pinned?"Paste the entire link in ClientSide 0.6+. Certificate expires "+activeCertificate.NotAfter.ToShortDateString()+".":"Use the HTTPS link in ClientSide or a browser.")+" Test from another network.";
+   directHint.Text=$"Listening on {bind}:{port} for {user}. "+(pinned?"Choose Copy invite and send it privately. Certificate expires "+activeCertificate.NotAfter.ToShortDateString()+".":"Use Copy invite for the app or Copy address only for browsers.")+" Test from another network.";
    Note("Direct HTTPS is listening. External reachability has not been tested.");
   }catch{
    activeCertificate?.Dispose();activeCertificate=null;throw;
@@ -128,7 +129,7 @@ partial class Dashboard {
  }
  async Task StopDirect(){
   if(listener==null||changing)return;
-  changing=true;directSwitch.IsEnabled=start.IsEnabled=internet.IsEnabled=false;
+  Revoke();changing=true;directSwitch.IsEnabled=start.IsEnabled=internet.IsEnabled=false;
   direct.IsEnabled=copySession.IsEnabled=copyLink.IsEnabled=false;
   try{
    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -137,9 +138,12 @@ partial class Dashboard {
   }finally{
    listener=null;activeCertificate?.Dispose();activeCertificate=null;permitted=null;directLink=null;
    changing=false;directFields.IsEnabled=directSwitch.IsEnabled=start.IsEnabled=internet.IsEnabled=true;
-   copyLink.Content="Copy public link";directSwitch.Content="Start direct sharing";internet.Content="Share online";
+   copyLink.Content="Copy address only";directSwitch.Content="Start direct sharing";internet.Content="Share online";
    directHint.Text=address.Text="Direct sharing stopped.";Note("Direct HTTPS is off.");
   }
  }
 }
+
+
+
 

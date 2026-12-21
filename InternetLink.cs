@@ -21,7 +21,7 @@ partial class Dashboard {
     CancellationTokenSource? session;
 
     void Disconnect(){
-        publicHost=null; session?.Cancel();
+        Revoke();publicHost=null; session?.Cancel();
         session=null;
         var child=tunnel;
         tunnel=null;
@@ -101,6 +101,7 @@ partial class Dashboard {
         }
     }
 }
+
 
 
 

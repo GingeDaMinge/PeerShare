@@ -24,7 +24,7 @@ jobs:
             if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
           }
           ./package.ps1 -Compiler $compiler
-          foreach ($app in "HostSide","ClientSide") { foreach ($arch in 'x64','x86') {
+          foreach ($app in "HostSide") { foreach ($arch in 'x64','x86') {
             $probe = Start-Process "publish/$app/$arch/$app.exe" -ArgumentList '--check-runtime' -Wait -PassThru
             if ($probe.ExitCode) { throw "Runtime check failed for $arch" }
           } }
@@ -34,8 +34,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = @(Get-ChildItem dist -File | ForEach-Object FullName)
-          if ($assets.Count -ne 9) { throw 'Incomplete release' }
-          gh release create v0.6.0 @assets --target "$env:GITHUB_SHA" --title "HostSide and ClientSide 0.6.0 for Windows" --prerelease --notes "Direct HTTPS is now optional. HostSide can share with one trusted account over your static IPv4 or DNS name. Choose a session-specific ClientSide link or a trusted PFX for browsers. Router and firewall setup may be necessary. Cloudflare remains available. Use matching HostSide and ClientSide 0.6.0 packages. Unsigned testing release. [Download guide and screenshots](https://github.com/GingeDaMinge/PeerShare#readme)."
+          if ($assets.Count -ne 5) { throw 'Incomplete release' }
+          gh release create v0.7.0 @assets --target "$env:GITHUB_SHA" --title "PeerShare 0.7.0 for Windows" --prerelease --notes "One app with Host and Client tabs. Use Shares > Copy invite and send privately. Recipients paste it under Client and click Connect. Invites expire after 24 hours or when sharing stops. Unsigned testing build. Install PeerShare Setup or extract the entire portable ZIP and launch HostSide.exe. See the README for setup."
+
 
 
 

@@ -12,14 +12,14 @@ AppId={{A48E75C1-55F7-459D-B9C0-2FEF54B87A91}
 #else
 AppId={{23833477-544A-4962-A4DB-55086FAFBF71}
 #endif
-AppName={#App}
-AppVersion=0.6.0
+AppName=PeerShare
+AppVersion=0.7.0
 AppPublisher=PeerShare
 DefaultDirName={autopf}\{#App}
-DefaultGroupName={#App}
+DefaultGroupName=PeerShare
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename={#App}-Setup-{#Target}
+OutputBaseFilename=PeerShare-Setup-{#Target}
 Compression=zip
 SolidCompression=yes
 WizardStyle=modern
@@ -42,12 +42,12 @@ Type: files; Name: "{userprograms}\PeerShare\PeerShare.lnk"
 Type: files; Name: "{userdesktop}\PeerShare.lnk"
 #endif
 [Icons]
-Name: "{group}\{#App}"; Filename: "{app}\{#App}.exe"
-Name: "{autodesktop}\{#App}"; Filename: "{app}\{#App}.exe"; Tasks: desktopicon
+Name: "{group}\PeerShare"; Filename: "{app}\{#App}.exe"
+Name: "{autodesktop}\PeerShare"; Filename: "{app}\{#App}.exe"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Run]
-Filename: "{app}\{#App}.exe"; Description: "Launch {#App}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\{#App}.exe"; Description: "Launch PeerShare"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 
 [Code]
@@ -64,6 +64,7 @@ begin
     Result := 'The bundled .NET runtime check failed (code ' +
               IntToStr(Code) + '). Check Windows updates and available temporary disk space before retrying.';
 end;
+
 
 
 

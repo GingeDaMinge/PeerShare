@@ -116,7 +116,7 @@ partial class Dashboard : Window {
  double sampled;
  void Note(string message){notice.Text=message;}
  void PageTab(string name,Control page){
-  var b=Do(name,()=>ShowPage(page));pages.Add((b,page));nav.Children.Add(b);
+  var b=Do(name,()=>ShowPage(page));pages.Add((b,page));if(name=="Client")nav.Children.Insert(1,b);else nav.Children.Add(b);
  }
  void ShowPage(Control page){
   foreach(var item in pages){
@@ -127,7 +127,7 @@ partial class Dashboard : Window {
  }
  void Home()=>ShowPage(pages[0].page);
  void Build(string title,Control side,Control tools,params (string title,Control page)[] tabs){
-  Title=title+"   •   PeerShare";Width=1110;Height=800;MinWidth=980;MinHeight=690;
+  Title=title+"   •   PeerShare";Width=1140;Height=810;MinWidth=1030;MinHeight=690;
   WindowStartupLocation=WindowStartupLocation.CenterScreen;
     var preferences=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PeerShare",title+".appearance");
   var mode=new ComboBox{ItemsSource=new[]{"System","Light","Dark"},SelectedIndex=0,Width=112,VerticalAlignment=VerticalAlignment.Center};
@@ -159,7 +159,7 @@ partial class Dashboard : Window {
   var graph=new Border{CornerRadius=new(18),Padding=new Thickness(24),Background=ColorOf("#103F41"),Margin=new Thickness(0,0,16,0),
     Child=Stack(Pair(heading,legend,"*,Auto"),chart,Pair(down,up))};
   var overview=Stack(Pair(graph,Card(side),"1.8*,1*"),tools,Txt("Transfers",19,true),feed);
-  PageTab("Overview",overview);
+  PageTab("Host",overview);
   foreach(var t in tabs)PageTab(t.title,t.page);
   Home();
   notice.TextWrapping=TextWrapping.Wrap;notice.FontSize=14;
@@ -188,6 +188,7 @@ partial class Dashboard : Window {
  void Finish(Guid id,string state){if(meters.TryGetValue(id,out var m))Volatile.Write(ref m.State,state);}
  static string Size(long bytes)=>bytes switch{<1000=>bytes+" B",<1000000=>$"{bytes/1000d:0.#} KB",<1000000000=>$"{bytes/1e6:0.00} MB",_=>$"{bytes/1e9:0.00} GB"};
  void Tick(){
+  ClientProgress();
   var dt=clock.Elapsed.TotalSeconds-sampled;
   bool sample=dt>=.5;
   if(sample){
@@ -228,6 +229,8 @@ partial class Dashboard : Window {
   }
  }
 }
+
+
 
 
 

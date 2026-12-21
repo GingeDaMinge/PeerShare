@@ -10,6 +10,7 @@ sealed class Connection : IDisposable {
     readonly HttpClient http;
     public Func<CancellationToken,Task> Ready = _=>Task.CompletedTask;
     public Connection(string address,string username,string password){
+        var parsed=Invitation.Parse(address);address=parsed.Home;
         var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false};
         if(address.Trim().StartsWith("peershare://",StringComparison.OrdinalIgnoreCase)){
             if(!Uri.TryCreate(address.Trim(),UriKind.Absolute,out var pinned)||pinned.Port<1024||
@@ -28,11 +29,11 @@ sealed class Connection : IDisposable {
             !(uri.Scheme=="https" || uri.Scheme=="http" && uri.Host=="127.0.0.1") ||
             uri.UserInfo.Length!=0 || uri.PathAndQuery!="/" || uri.Fragment!="")
             throw new ArgumentException("Paste the host’s full HTTPS home link. Local testing uses http://127.0.0.1:8787/.");
-        if(string.IsNullOrWhiteSpace(username)||username.Contains(':')||password.Length==0)
+        if(parsed.Token==null&&(string.IsNullOrWhiteSpace(username)||username.Contains(':')||password.Length==0))
             throw new ArgumentException("Enter the username and password supplied by the host.");
         http=new(handler){
             BaseAddress=uri,Timeout=Timeout.InfiniteTimeSpan};
-        http.DefaultRequestHeaders.Authorization=new("Basic",Convert.ToBase64String(
+        http.DefaultRequestHeaders.Authorization=parsed.Token!=null?new("Bearer",parsed.Token):new("Basic",Convert.ToBase64String(
             Encoding.UTF8.GetBytes(username.Trim()+":"+password)));
     }
     public void Dispose()=>http.Dispose();
@@ -47,7 +48,7 @@ sealed class Connection : IDisposable {
     static void Check(HttpResponseMessage reply){
         if(reply.StatusCode==HttpStatusCode.OK)return;
         throw new IOException((int)reply.StatusCode switch {
-            401=>"Check your username and password.",
+            401=>"Invite expired or revoked, or login incorrect. Ask for a fresh invite.",
             403=>"Permission denied. Refresh the folder and try again.",
             404=>"The item is no longer shared.",
             409=>"That name already exists or the account is busy.",
@@ -57,7 +58,8 @@ sealed class Connection : IDisposable {
         });
     }
     public async Task<Listing?> Open(string path,Func<long?,Task<string?>> save,Action<long,long?> progress,CancellationToken ct){
-        using var reply=await http.GetAsync(Target(path),HttpCompletionOption.ResponseHeadersRead,ct);
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromSeconds(35));
+        using var reply=await http.GetAsync(Target(path),HttpCompletionOption.ResponseHeadersRead,deadline.Token);deadline.CancelAfter(Timeout.Infinite);
         Check(reply);
         var type=reply.Content.Headers.ContentType?.MediaType;
         if(type=="text/html"){
@@ -137,5 +139,7 @@ sealed class MeasuredContent(string path,Action<long> report,Func<CancellationTo
         }
     }
 }
+
+
 
 
